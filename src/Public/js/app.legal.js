@@ -201,7 +201,7 @@ $(function () {
                 asesoriasRegistradas = r.data || [];
                 actualizarHistorial();
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     }
 
@@ -287,7 +287,7 @@ $(function () {
                 cargarAsesorias();
                 refrescarKPI();
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 

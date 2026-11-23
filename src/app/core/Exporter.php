@@ -91,7 +91,7 @@ class Exporter
         self::send("application/pdf", self::nombre($titulo, 'pdf', $meta), $pdf->output());
     }
 
-    private static function filaPlana(array $fila): array
+    public static function filaPlana(array $fila): array
     {
         $plana = [];
         foreach ($fila as $valor) {

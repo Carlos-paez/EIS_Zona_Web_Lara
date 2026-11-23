@@ -369,6 +369,29 @@ class Activo extends Model
         return (int)$stmt->fetch()['total'];
     }
 
+    /**
+     * Resumen de activos que antes se obtenía con tres consultas separadas.
+     * Los ocupados se consultan aparte para conservar su semántica original.
+     *
+     * @return array{total:int,ciber:int,inactivos:int}
+     */
+    public function resumenActivos(): array
+    {
+        $stmt = $this->getDb()->query("
+            SELECT SUM(CASE WHEN activo = 1 THEN 1 ELSE 0 END) AS total,
+                   SUM(CASE WHEN is_ciber = 1 AND activo = 1 THEN 1 ELSE 0 END) AS ciber,
+                   SUM(CASE WHEN activa = 0 AND activo = 1 THEN 1 ELSE 0 END) AS inactivos
+            FROM activos
+        ");
+        $fila = $stmt->fetch();
+
+        return [
+            'total'     => (int)($fila['total'] ?? 0),
+            'ciber'     => (int)($fila['ciber'] ?? 0),
+            'inactivos' => (int)($fila['inactivos'] ?? 0),
+        ];
+    }
+
     public function totalPorTipo(): array
     {
         $stmt = $this->getDb()->query("

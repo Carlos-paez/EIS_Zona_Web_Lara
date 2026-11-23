@@ -46,6 +46,9 @@ final class Permisos
     /** Clave de sesión con el nombre del rol. */
     private const SESION_ROL_NOMBRE = 'rol_nombre';
 
+    /** Conjunto de permisos de la petición, calculado una sola vez. */
+    private static ?array $permisosSet = null;
+
     /**
      * Página (?pagina=X) => permiso base del módulo.
      *
@@ -369,7 +372,12 @@ final class Permisos
         if ($permiso === '') {
             return false;
         }
-        return in_array($permiso, self::permisosDeSesion(), true);
+
+        if (self::$permisosSet === null) {
+            self::$permisosSet = array_fill_keys(self::permisosDeSesion(), true);
+        }
+
+        return isset(self::$permisosSet[$permiso]);
     }
 
     /**
@@ -451,6 +459,8 @@ final class Permisos
      */
     public static function refrescar(): bool
     {
+        self::$permisosSet = null;
+
         $userId = (int)($_SESSION['user_id'] ?? 0);
         if ($userId <= 0) {
             return false;
@@ -491,6 +501,8 @@ final class Permisos
      */
     public static function cerrarSesion(): void
     {
+        self::$permisosSet = null;
+
         if (session_status() === PHP_SESSION_ACTIVE) {
             // Se renueva el identificador antes de destruir la sesión para
             // evitar la reutilización del ID por otro usuario.

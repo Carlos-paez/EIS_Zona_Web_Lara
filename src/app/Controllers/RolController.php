@@ -2,52 +2,34 @@
 
 namespace App\Controllers;
 
+use App\Core\Reglas;
 use App\Core\Logger;
-use App\Core\Router;
 use App\Core\ValidationException;
 use App\Core\Validator;
 use App\Models\Rol;
 
 class RolController extends BaseController
 {
-    private Rol $model;
-
-    public function __construct()
-    {
-        $this->setModel(new Rol());
-    }
-
-    public function getModel(): Rol
-    {
-        return $this->model;
-    }
-
-    public function setModel(Rol $model): self
-    {
-        $this->model = $model;
-        return $this;
-    }
+    protected const MODELO = Rol::class;
 
     public function handle(): void
     {
         header('Content-Type: application/json');
-
-        $this->cargarRequest();
 
         $action = $this->get('action', '');
 
         try {
             match ($action) {
                 'listar'          => $this->setListar(),
-                'detalle'         => $this->setDetalle($this->get('id')),
-                'crear'           => $this->setCrear($this->getAll()),
-                'actualizar'      => $this->setActualizar($this->getAll()),
-                'eliminar'        => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
+                'detalle'         => $this->setDetalle(),
+                'crear'           => $this->setCrear(),
+                'actualizar'      => $this->setActualizar(),
+                'eliminar'        => $this->setEliminar(),
                 'permisos'        => $this->setPermisos(),
-                'permisosRol'     => $this->setPermisosRol($this->get('rol_id')),
-                'guardarPermisos' => $this->setGuardarPermisos($this->getAll()),
+                'permisosRol'     => $this->setPermisosRol(),
+                'guardarPermisos' => $this->setGuardarPermisos(),
                 'usuarios'        => $this->setUsuarios(),
-                'asignarRol'      => $this->setAsignarRol($this->getAll()),
+                'asignarRol'      => $this->setAsignarRol(),
                 default           => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (ValidationException $e) {
@@ -69,10 +51,9 @@ class RolController extends BaseController
         $this->jsonSuccess($roles);
     }
 
-    private function setDetalle(mixed $id): void
+    private function setDetalle(): void
     {
-        $id = Validator::id($id, 'ID del rol');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID del rol');
         $rol = $this->getModel()->obtenerRolPorId($id);
         if ($rol) {
             $this->jsonSuccess($rol);
@@ -81,21 +62,19 @@ class RolController extends BaseController
         }
     }
 
-    private function setCrear(array $datosEntrada): void
+    private function setCrear(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
-            echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
+        if (!$this->csrfValido()) {
+            $this->jsonFallo('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.');
             return;
         }
 
-        $datos = $this->validarCampos([
+        $datos = $this->normalizar([
             'nombre'      => ['label' => 'nombre de rol', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 50, 'pattern' => Validator::patron('aplicacion.nombre_rol'), 'patternMessage' => 'El nombre del rol contiene caracteres no permitidos'],
-            'descripcion' => ['label' => 'descripción', 'type' => 'texto', 'required' => false, 'max' => 500, 'pattern' => Validator::patron('aplicacion.descripcion'), 'patternMessage' => 'La descripción contiene caracteres no permitidos'],
-        ], $datosEntrada);
+            'descripcion' => Reglas::descripcion(500),
+        ]);
         $nombre_rol  = $datos['nombre'];
         $descripcion = $datos['descripcion'];
-
-        $this->set('nombre_rol', $nombre_rol)->set('descripcion', $descripcion);
 
         if ($this->getModel()->existeNombreRol($nombre_rol)) {
             $this->jsonError('Ya existe un rol registrado con ese nombre.', null, 400);
@@ -110,26 +89,22 @@ class RolController extends BaseController
         }
     }
 
-    private function setActualizar(array $datosEntrada): void
+    private function setActualizar(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
-            echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
+        if (!$this->csrfValido()) {
+            $this->jsonFallo('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.');
             return;
         }
 
-        $datos = $this->validarCampos([
-            'id'          => ['label' => 'ID del rol', 'type' => 'id', 'required' => true],
+        $datos = $this->normalizar([
+            'id'          => Reglas::id('ID del rol'),
             'nombre'      => ['label' => 'nombre de rol', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 50, 'pattern' => Validator::patron('aplicacion.nombre_rol'), 'patternMessage' => 'El nombre del rol contiene caracteres no permitidos'],
-            'descripcion' => ['label' => 'descripción', 'type' => 'texto', 'required' => false, 'max' => 500, 'pattern' => Validator::patron('aplicacion.descripcion'), 'patternMessage' => 'La descripción contiene caracteres no permitidos'],
-        ], $datosEntrada);
+            'descripcion' => Reglas::descripcion(500),
+        ]);
 
         $id          = $datos['id'];
         $nombre_rol  = $datos['nombre'];
         $descripcion = $datos['descripcion'];
-
-        $this->set('id', $id)
-            ->set('nombre_rol', $nombre_rol)
-            ->set('descripcion', $descripcion);
 
         if ($this->getModel()->existeNombreRol($nombre_rol, $id)) {
             $this->jsonError('Ya existe otro rol registrado con ese nombre.', null, 400);
@@ -144,15 +119,14 @@ class RolController extends BaseController
         }
     }
 
-    private function setEliminar(mixed $id, mixed $csrfToken): void
+    private function setEliminar(): void
     {
-        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($id, 'ID del rol');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID del rol');
         if ($id === 1) {
             $this->jsonError('No se puede eliminar el rol de Administrador.', null, 400);
             return;
@@ -171,29 +145,26 @@ class RolController extends BaseController
         $this->jsonSuccess($permisos);
     }
 
-    private function setPermisosRol(mixed $rolId): void
+    private function setPermisosRol(): void
     {
-        $rol_id = Validator::id($rolId, 'ID del rol');
-        $this->set('rol_id', $rol_id);
+        $rol_id = $this->idCampo('rol_id', 'ID del rol');
         $permisos = $this->getModel()->obtenerPermisosPorRol($rol_id);
         $this->jsonSuccess($permisos);
     }
 
-    private function setGuardarPermisos(array $datosEntrada): void
+    private function setGuardarPermisos(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $rol_id = Validator::id($datosEntrada['rol_id'] ?? null, 'ID del rol');
-        $permiso_ids = isset($datosEntrada['permisos']) ? array_values((array)$datosEntrada['permisos']) : [];
+        $rol_id = $this->idCampo('rol_id', 'ID del rol');
+        $permisos = $this->get('permisos');
+        $permiso_ids = $permisos !== null ? array_values((array)$permisos) : [];
         foreach ($permiso_ids as $p) {
             Validator::entero($p, 'permiso', ['required' => true, 'min' => 1]);
         }
-
-        $this->set('rol_id', $rol_id)
-            ->set('permisos', $permiso_ids);
 
         $resultado = $this->getModel()->guardarPermisosRol($rol_id, $permiso_ids);
         if ($resultado) {
@@ -213,16 +184,15 @@ class RolController extends BaseController
         ]);
     }
 
-    private function setAsignarRol(array $datosEntrada): void
+    private function setAsignarRol(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $usuario_id = Validator::id($datosEntrada['usuario_id'] ?? null, 'ID del usuario');
-        $rol_id = Validator::id($datosEntrada['rol_id'] ?? null, 'ID del rol');
-        $this->set('usuario_id', $usuario_id)->set('rol_id', $rol_id);
+        $usuario_id = $this->idCampo('usuario_id', 'ID del usuario');
+        $rol_id = $this->idCampo('rol_id', 'ID del rol');
         if ($rol_id === 1) {
             $this->jsonError('No se puede asignar el rol de Administrador directamente.', null, 400);
             return;

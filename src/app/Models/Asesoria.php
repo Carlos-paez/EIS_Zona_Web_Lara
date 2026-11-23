@@ -405,6 +405,32 @@ class Asesoria extends Model
     }
 
     /**
+     * KPIs de asesorías en una sola consulta.
+     *
+     * @return array{total:int,permitidas:int,derivadas:int}
+     */
+    public function kpis(): array
+    {
+        $stmt = $this->getDb()->query("
+            SELECT COUNT(*) AS total,
+                   SUM(CASE WHEN ta.permitido = 1 THEN 1 ELSE 0 END) AS permitidas
+            FROM asesoria a
+            LEFT JOIN tipo_asesoria ta ON a.fk_tipo_asesoria = ta.id
+            WHERE a.activo = 1
+        ");
+        $fila = $stmt->fetch();
+
+        $total      = (int)($fila['total'] ?? 0);
+        $permitidas = (int)($fila['permitidas'] ?? 0);
+
+        return [
+            'total'      => $total,
+            'permitidas' => $permitidas,
+            'derivadas'  => $total - $permitidas,
+        ];
+    }
+
+    /**
      * Cuenta las asesorías agrupadas por estado (Permitido / Denegado).
      *
      * @return array Arreglo con cada estado y su total.

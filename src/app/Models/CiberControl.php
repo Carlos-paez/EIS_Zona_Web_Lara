@@ -52,6 +52,50 @@ class CiberControl extends Model
     }
 
     /**
+     * Total de estaciones activas, sin cargar el detalle de cada una.
+     */
+    public function totalEstaciones(): int
+    {
+        $stmt = $this->getDb()->query("
+            SELECT COUNT(*) AS total
+            FROM activos
+            WHERE is_ciber = 1 AND activa = 1 AND activo = 1
+        ");
+        return (int)$stmt->fetch()['total'];
+    }
+
+    /**
+     * Totales de estaciones y sesiones ocupadas en una sola consulta.
+     *
+     * @return array{total:int,ocupadas:int}
+     */
+    public function conteoEstaciones(): array
+    {
+        $stmt = $this->getDb()->query("
+            SELECT COUNT(*) AS total,
+                   SUM(CASE WHEN sc.id IS NOT NULL THEN 1 ELSE 0 END) AS ocupadas
+            FROM activos a
+            LEFT JOIN (
+                SELECT s1.*
+                FROM sesion_ciber s1
+                JOIN (
+                    SELECT fk_activo, MAX(id) AS max_id
+                    FROM sesion_ciber
+                    WHERE finalizada = 0
+                    GROUP BY fk_activo
+                ) s2 ON s1.id = s2.max_id
+            ) sc ON sc.fk_activo = a.id
+            WHERE a.is_ciber = 1 AND a.activa = 1 AND a.activo = 1
+        ");
+        $fila = $stmt->fetch();
+
+        return [
+            'total'    => (int)$fila['total'],
+            'ocupadas' => (int)$fila['ocupadas'],
+        ];
+    }
+
+    /**
      * Lista las tarifas disponibles para las sesiones de cybercafé.
      *
      * @return array Lista de tarifas.

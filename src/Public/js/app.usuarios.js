@@ -60,7 +60,7 @@ $(function () {
             tbody.empty();
 
             if (!r.data || r.data.length === 0) {
-                tbody.html('<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);"><i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">people_outline</i>No hay usuarios registrados</td></tr>');
+                tbody.html(EIS.filaVacia(6, 'people_outline', 'No hay usuarios registrados'));
                 EIS.datatableRefresh('#tabla-usuarios');
                 return;
             }
@@ -149,7 +149,7 @@ $(function () {
                 M.FormSelect.init($('#usuario-estatus'));
                 $('#modal-usuario').modal('open');
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     }
 
@@ -170,7 +170,7 @@ $(function () {
                     refrescarKPI();
                     refrescarTabla();
                 },
-                errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+                errorMessage: EIS.ERROR_CONEXION
             });
         }
     });
@@ -185,7 +185,7 @@ $(function () {
                     refrescarKPI();
                     refrescarTabla();
                 },
-                errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+                errorMessage: EIS.ERROR_CONEXION
             });
         }
     });
@@ -198,7 +198,7 @@ $(function () {
         // servidor vuelve a validar (fieldErrors) por seguridad.
 
         var id = $('#usuario-id').val();
-        var accion = id ? 'actualizar' : 'crear';
+        var accion = EIS.accionGuardar(id);
         EIS.ajax.form(API + accion, $form, {
             successToast: true,
             onSuccess: function () {
@@ -206,7 +206,7 @@ $(function () {
                 refrescarKPI();
                 refrescarTabla();
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 

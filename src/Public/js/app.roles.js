@@ -72,7 +72,7 @@ $(function () {
 
             // Si no hay roles, muestro mensaje de tabla vacía
             if (!r.data || r.data.length === 0) {
-                tbody.html('<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted);"><i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">admin_panel_settings</i>No hay roles registrados</td></tr>');
+                tbody.html(EIS.filaVacia(5, 'admin_panel_settings', 'No hay roles registrados'));
                 EIS.datatableRefresh('.rol-table');
                 return;
             }
@@ -323,7 +323,7 @@ $(function () {
             onSuccess: function (r) {
                 abrirModalRol('Editar Rol', r.data); // Abro modal con datos
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -340,7 +340,7 @@ $(function () {
                     refrescarTabla(); // Recargo tabla
                     refrescarKPI();   // Actualizo KPIs
                 },
-                errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+                errorMessage: EIS.ERROR_CONEXION
             });
         }
     });
@@ -373,7 +373,7 @@ $(function () {
         }
 
         var id = $('#rol-id').val(); // ID del rol (vacío si es nuevo)
-        var accion = id ? 'actualizar' : 'crear'; // Determino la acción
+        var accion = EIS.accionGuardar(id);
         var data = $form.serialize(); // Envía id, nombre y descripción
 
         // El envío ya fue validado en el cliente por EIS.validarFormulario;
@@ -388,7 +388,7 @@ $(function () {
                 refrescarTabla(); // Recargo tabla
                 refrescarKPI();   // Actualizo KPIs
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -407,7 +407,7 @@ $(function () {
             onSuccess: function () {
                 $('#modalPermisos').modal('close'); // Cierro modal
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -430,7 +430,7 @@ $(function () {
                 refrescarTabla(); // Recargo tabla
                 refrescarKPI();   // Actualizo KPIs
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 

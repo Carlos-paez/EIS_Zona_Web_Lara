@@ -2,31 +2,15 @@
 
 namespace App\Controllers;
 
+use App\Core\Reglas;
 use App\Core\Logger;
-use App\Core\Router;
 use App\Core\ValidationException;
 use App\Core\Validator;
 use App\Models\Cliente;
 
 class ClienteController extends BaseController
 {
-    private Cliente $model;
-
-    public function __construct()
-    {
-        $this->setModel(new Cliente());
-    }
-
-    public function getModel(): Cliente
-    {
-        return $this->model;
-    }
-
-    public function setModel(Cliente $model): self
-    {
-        $this->model = $model;
-        return $this;
-    }
+    protected const MODELO = Cliente::class;
 
     /**
      * @return array<string,mixed>
@@ -42,17 +26,15 @@ class ClienteController extends BaseController
     {
         header('Content-Type: application/json');
 
-        $this->cargarRequest();
-
         $action = $this->get('action', '');
 
         try {
             match ($action) {
                 'listar'     => $this->setListar(),
-                'detalle'    => $this->setDetalle($this->get('id')),
-                'crear'      => $this->setCrear($this->getAll()),
-                'actualizar' => $this->setActualizar($this->getAll()),
-                'eliminar'   => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
+                'detalle'    => $this->setDetalle(),
+                'crear'      => $this->setCrear(),
+                'actualizar' => $this->setActualizar(),
+                'eliminar'   => $this->setEliminar(),
                 'kpis'       => $this->setKpis(),
                 default      => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
@@ -88,10 +70,9 @@ class ClienteController extends BaseController
         $this->jsonSuccess($this->getResult());
     }
 
-    private function setDetalle(mixed $id): void
+    private function setDetalle(): void
     {
-        $id = Validator::id($id, 'ID del cliente');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID del cliente');
         $cliente = $this->getModel()->obtenerClientePorId($id);
         if ($cliente) {
             $this->jsonSuccess($cliente);
@@ -100,32 +81,26 @@ class ClienteController extends BaseController
         }
     }
 
-    private function setCrear(array $datosEntrada): void
+    private function setCrear(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
+        $datos = $this->normalizar([
             'cedula'    => ['label' => 'cédula', 'type' => 'cedula'],
             'nombre'    => ['label' => 'nombre', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El nombre contiene caracteres no permitidos'],
             'apellido'  => ['label' => 'apellido', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El apellido contiene caracteres no permitidos'],
-            'direccion' => ['label' => 'dirección', 'type' => 'texto', 'required' => false, 'max' => 500, 'pattern' => Validator::patron('aplicacion.direccion'), 'patternMessage' => 'La dirección contiene caracteres no permitidos'],
+            'direccion' => Reglas::direccion(500),
             'telefono'  => ['label' => 'teléfono', 'type' => 'telefono'],
-        ], $datosEntrada);
+        ]);
 
         $cedula    = $datos['cedula'];
         $nombre    = $datos['nombre'];
         $apellido  = $datos['apellido'];
         $direccion = $datos['direccion'];
         $telefono  = $datos['telefono'];
-
-        $this->set('cedula', $cedula)
-            ->set('nombre', $nombre)
-            ->set('apellido', $apellido)
-            ->set('direccion', $direccion)
-            ->set('telefono', $telefono);
 
         if ($this->getModel()->existeCedula($cedula)) {
             $this->jsonError('Ya existe un cliente registrado con esa cédula.', null, 400);
@@ -140,21 +115,21 @@ class ClienteController extends BaseController
         }
     }
 
-    private function setActualizar(array $datosEntrada): void
+    private function setActualizar(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
-            'id'        => ['label' => 'ID del cliente', 'type' => 'id'],
+        $datos = $this->normalizar([
+            'id'        => Reglas::id('ID del cliente'),
             'cedula'    => ['label' => 'cédula', 'type' => 'cedula'],
             'nombre'    => ['label' => 'nombre', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El nombre contiene caracteres no permitidos'],
             'apellido'  => ['label' => 'apellido', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El apellido contiene caracteres no permitidos'],
-            'direccion' => ['label' => 'dirección', 'type' => 'texto', 'required' => false, 'max' => 500, 'pattern' => Validator::patron('aplicacion.direccion'), 'patternMessage' => 'La dirección contiene caracteres no permitidos'],
+            'direccion' => Reglas::direccion(500),
             'telefono'  => ['label' => 'teléfono', 'type' => 'telefono'],
-        ], $datosEntrada);
+        ]);
 
         $id        = $datos['id'];
         $cedula    = $datos['cedula'];
@@ -162,13 +137,6 @@ class ClienteController extends BaseController
         $apellido  = $datos['apellido'];
         $direccion = $datos['direccion'];
         $telefono  = $datos['telefono'];
-
-        $this->set('id', $id)
-            ->set('cedula', $cedula)
-            ->set('nombre', $nombre)
-            ->set('apellido', $apellido)
-            ->set('direccion', $direccion)
-            ->set('telefono', $telefono);
 
         if ($this->getModel()->existeCedula($cedula, $id)) {
             $this->jsonError('Ya existe otro cliente registrado con esa cédula.', null, 400);
@@ -183,15 +151,14 @@ class ClienteController extends BaseController
         }
     }
 
-    private function setEliminar(mixed $id, mixed $csrfToken): void
+    private function setEliminar(): void
     {
-        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($id, 'ID del cliente');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID del cliente');
         $resultado = $this->getModel()->eliminarCliente($id);
         if ($resultado) {
             $this->jsonSuccess(null, 'Cliente eliminado exitosamente');

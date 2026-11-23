@@ -2,31 +2,15 @@
 
 namespace App\Controllers;
 
+use App\Core\Reglas;
 use App\Core\Logger;
-use App\Core\Router;
 use App\Core\ValidationException;
 use App\Core\Validator;
 use App\Models\ProveedorGestion;
 
 class ProveedorGestionController extends BaseController
 {
-    private ProveedorGestion $model;
-
-    public function __construct()
-    {
-        $this->setModel(new ProveedorGestion());
-    }
-
-    public function getModel(): ProveedorGestion
-    {
-        return $this->model;
-    }
-
-    public function setModel(ProveedorGestion $model): self
-    {
-        $this->model = $model;
-        return $this;
-    }
+    protected const MODELO = ProveedorGestion::class;
 
     /**
      * @return array<string,mixed>
@@ -42,17 +26,15 @@ class ProveedorGestionController extends BaseController
     {
         header('Content-Type: application/json');
 
-        $this->cargarRequest();
-
         $action = $this->get('action', '');
 
         try {
             match ($action) {
                 'listar'     => $this->setListar(),
-                'detalle'    => $this->setDetalle($this->get('id')),
-                'crear'      => $this->setCrear($this->getAll()),
-                'actualizar' => $this->setActualizar($this->getAll()),
-                'eliminar'   => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
+                'detalle'    => $this->setDetalle(),
+                'crear'      => $this->setCrear(),
+                'actualizar' => $this->setActualizar(),
+                'eliminar'   => $this->setEliminar(),
                 'kpis'       => $this->setKpis(),
                 default      => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
@@ -83,10 +65,9 @@ class ProveedorGestionController extends BaseController
         $this->jsonSuccess($this->getResult());
     }
 
-    private function setDetalle(mixed $id): void
+    private function setDetalle(): void
     {
-        $id = Validator::id($id, 'ID del proveedor');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID del proveedor');
         $proveedor = $this->getModel()->obtenerProveedorPorId($id);
         if ($proveedor) {
             $this->jsonSuccess($proveedor);
@@ -95,29 +76,24 @@ class ProveedorGestionController extends BaseController
         }
     }
 
-    private function setCrear(array $datosEntrada): void
+    private function setCrear(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
-            echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
+        if (!$this->csrfValido()) {
+            $this->jsonFallo('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.');
             return;
         }
 
-        $datos = $this->validarCampos([
+        $datos = $this->normalizar([
             'rif'      => ['label' => 'RIF', 'type' => 'rif'],
             'nombre'   => ['label' => 'nombre', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El nombre contiene caracteres no permitidos'],
             'email'    => ['label' => 'email', 'type' => 'email', 'required' => false],
             'telefono' => ['label' => 'teléfono', 'type' => 'telefono'],
-        ], $datosEntrada);
+        ]);
 
         $rif      = $datos['rif'];
         $nombre   = $datos['nombre'];
         $email    = $datos['email'];
         $telefono = $datos['telefono'];
-
-        $this->set('rif', $rif)
-            ->set('nombre', $nombre)
-            ->set('email', $email)
-            ->set('telefono', $telefono);
 
         if ($this->getModel()->existeRif($rif)) {
             $this->jsonError('Ya existe un proveedor registrado con ese RIF.', null, 400);
@@ -132,32 +108,26 @@ class ProveedorGestionController extends BaseController
         }
     }
 
-    private function setActualizar(array $datosEntrada): void
+    private function setActualizar(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
-            echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
+        if (!$this->csrfValido()) {
+            $this->jsonFallo('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.');
             return;
         }
 
-        $datos = $this->validarCampos([
-            'id'       => ['label' => 'ID del proveedor', 'type' => 'id'],
+        $datos = $this->normalizar([
+            'id'       => Reglas::id('ID del proveedor'),
             'rif'      => ['label' => 'RIF', 'type' => 'rif'],
             'nombre'   => ['label' => 'nombre', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El nombre contiene caracteres no permitidos'],
             'email'    => ['label' => 'email', 'type' => 'email', 'required' => false],
             'telefono' => ['label' => 'teléfono', 'type' => 'telefono'],
-        ], $datosEntrada);
+        ]);
 
         $id       = $datos['id'];
         $rif      = $datos['rif'];
         $nombre   = $datos['nombre'];
         $email    = $datos['email'];
         $telefono = $datos['telefono'];
-
-        $this->set('id', $id)
-            ->set('rif', $rif)
-            ->set('nombre', $nombre)
-            ->set('email', $email)
-            ->set('telefono', $telefono);
 
         if ($this->getModel()->existeRif($rif, $id)) {
             $this->jsonError('Ya existe otro proveedor registrado con ese RIF.', null, 400);
@@ -172,15 +142,14 @@ class ProveedorGestionController extends BaseController
         }
     }
 
-    private function setEliminar(mixed $id, mixed $csrfToken): void
+    private function setEliminar(): void
     {
-        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
-            echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
+        if (!$this->csrfValido()) {
+            $this->jsonFallo('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.');
             return;
         }
 
-        $id = Validator::id($id, 'ID del proveedor');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID del proveedor');
         $resultado = $this->getModel()->eliminarProveedor($id);
         if ($resultado) {
             $this->jsonSuccess(null, 'Proveedor eliminado exitosamente');

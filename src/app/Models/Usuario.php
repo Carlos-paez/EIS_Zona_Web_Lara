@@ -197,6 +197,35 @@ class Usuario extends Model
         return $stmt->fetchAll();
     }
 
+    /**
+     * KPIs de usuarios en una sola consulta.
+     *
+     * @return array{total:int,activos:int,inactivos:int,administradores:int}
+     */
+    public function kpis(): array
+    {
+        $stmt = $this->getDb()->query("
+            SELECT COUNT(*) AS total,
+                   SUM(CASE WHEN u.estatus IN ('1','activo') THEN 1 ELSE 0 END) AS activos,
+                   SUM(CASE WHEN LOWER(COALESCE(r.nombre_rol, '')) LIKE '%admin%' THEN 1 ELSE 0 END) AS administradores
+            FROM usuarios u
+            LEFT JOIN rol_usuarios ru ON u.fk_rol_usuario = ru.id
+            LEFT JOIN roles r ON ru.fk_rol = r.id
+            WHERE u.activo = 1
+        ");
+        $fila = $stmt->fetch();
+
+        $total   = (int)($fila['total'] ?? 0);
+        $activos = (int)($fila['activos'] ?? 0);
+
+        return [
+            'total'           => $total,
+            'activos'         => $activos,
+            'inactivos'       => $total - $activos,
+            'administradores' => (int)($fila['administradores'] ?? 0),
+        ];
+    }
+
     public function obtenerPorId(int $id): array|false
     {
         $id = $this->sanitizeInt($id);

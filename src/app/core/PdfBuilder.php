@@ -77,7 +77,7 @@ class PdfBuilder
         $columnasPlanas = array_values($columnas);
         $filasPlanas = [];
         foreach ($filas as $fila) {
-            $filasPlanas[] = self::filaPlana($fila);
+            $filasPlanas[] = Exporter::filaPlana($fila);
         }
 
         $countCols = count($columnasPlanas);
@@ -213,15 +213,6 @@ class PdfBuilder
             }
         }
         return $partes;
-    }
-
-    private static function filaPlana(array $fila): array
-    {
-        $plana = [];
-        foreach ($fila as $valor) {
-            $plana[] = is_array($valor) ? json_encode($valor, JSON_UNESCAPED_UNICODE) : (string)$valor;
-        }
-        return $plana;
     }
 
     private function rect(float $x, float $y, float $w, float $h): void

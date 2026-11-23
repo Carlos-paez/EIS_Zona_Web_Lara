@@ -2,37 +2,18 @@
 
 namespace App\Controllers;
 
+use App\Core\Reglas;
 use App\Core\Logger;
-use App\Core\Router;
 use App\Core\ValidationException;
-use App\Core\Validator;
 use App\Models\Proveedor;
 
 class ProveedorController extends BaseController
 {
-    private Proveedor $model;
-
-    public function __construct()
-    {
-        $this->setModel(new Proveedor());
-    }
-
-    public function getModel(): Proveedor
-    {
-        return $this->model;
-    }
-
-    public function setModel(Proveedor $model): self
-    {
-        $this->model = $model;
-        return $this;
-    }
+    protected const MODELO = Proveedor::class;
 
     public function handle(): void
     {
         header('Content-Type: application/json');
-
-        $this->cargarRequest();
 
         $action = $this->get('action', '');
 
@@ -40,15 +21,15 @@ class ProveedorController extends BaseController
             match ($action) {
                 'listar'         => $this->setListar(),
                 'kpis'           => $this->setKpis(),
-                'detalle'        => $this->setDetalle($this->get('id')),
+                'detalle'        => $this->setDetalle(),
                 'productos'      => $this->setProductos(),
                 'statuses'       => $this->setStatuses(),
-                'crear'          => $this->setCrear($this->getAll()),
-                'actualizar'     => $this->setActualizar($this->getAll()),
-                'eliminar'       => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
-                'lineas'         => $this->setLineas($this->get('orden_id')),
-                'agregarLinea'   => $this->setAgregarLinea($this->getAll()),
-                'eliminarLinea'  => $this->setEliminarLinea($this->get('id'), $this->get('csrf_token')),
+                'crear'          => $this->setCrear(),
+                'actualizar'     => $this->setActualizar(),
+                'eliminar'       => $this->setEliminar(),
+                'lineas'         => $this->setLineas(),
+                'agregarLinea'   => $this->setAgregarLinea(),
+                'eliminarLinea'  => $this->setEliminarLinea(),
                 'siguienteNumero'=> $this->setSiguienteNumero(),
                 default          => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
@@ -78,10 +59,10 @@ class ProveedorController extends BaseController
      *
      * @return array<string,int>
      */
-    private function calcularKpis(): array
+    private function calcularKpis(?array $porEstado = null): array
     {
         $model      = $this->getModel();
-        $porEstado  = $this->seguro(fn() => $model->contarPorEstado(), []);
+        $porEstado  = $porEstado ?? $this->seguro(fn() => $model->contarPorEstado(), []);
         $pendientes = 0;
         $recibidas  = 0;
 
@@ -112,12 +93,13 @@ class ProveedorController extends BaseController
      */
     public function index(): array
     {
-        $model = $this->getModel();
-        $kpis  = $this->calcularKpis();
+        $model     = $this->getModel();
+        $porEstado = $this->seguro(fn() => $model->contarPorEstado(), []);
+        $kpis      = $this->calcularKpis($porEstado);
 
         return [
             'ordenes'     => $this->seguro(fn() => $model->obtenerOrdenes(), []),
-            'kpis'        => $this->seguro(fn() => $model->contarPorEstado(), []),
+            'kpis'        => $porEstado,
             'total'       => $kpis['total'],
             'proveedores' => $this->seguro(fn() => $model->obtenerProveedores(), []),
             'statuses'    => $this->seguro(fn() => $model->obtenerStatuses(), []),
@@ -127,10 +109,9 @@ class ProveedorController extends BaseController
         ];
     }
 
-    private function setDetalle(mixed $id): void
+    private function setDetalle(): void
     {
-        $id = Validator::id($id, 'ID de la solicitud');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID de la solicitud');
         $orden = $this->getModel()->obtenerOrdenPorId($id);
         if ($orden) {
             $this->jsonSuccess($orden);
@@ -151,29 +132,24 @@ class ProveedorController extends BaseController
         $this->jsonSuccess($statuses);
     }
 
-    private function setCrear(array $datosEntrada): void
+    private function setCrear(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
+        $datos = $this->normalizar([
             'numero'       => ['label' => 'número de orden', 'type' => 'numeroOrden'],
             'fecha'        => ['label' => 'fecha', 'type' => 'fecha', 'required' => true],
-            'fk_proveedor' => ['label' => 'proveedor', 'type' => 'id'],
-            'fk_status'    => ['label' => 'estado', 'type' => 'id'],
-        ], $datosEntrada);
+            'fk_proveedor' => Reglas::id('proveedor'),
+            'fk_status'    => Reglas::id('estado'),
+        ]);
 
         $numero       = $datos['numero'];
         $fecha        = $datos['fecha'];
         $fk_proveedor = $datos['fk_proveedor'];
         $fk_status    = $datos['fk_status'];
-
-        $this->set('numero', $numero)
-            ->set('fecha', $fecha)
-            ->set('fk_proveedor', $fk_proveedor)
-            ->set('fk_status', $fk_status);
 
         if (!$this->getModel()->existeProveedor($fk_proveedor)) {
             $this->jsonError('El proveedor seleccionado no existe.', null, 400);
@@ -192,32 +168,26 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function setActualizar(array $datosEntrada): void
+    private function setActualizar(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
-            'id'           => ['label' => 'ID de la solicitud', 'type' => 'id'],
+        $datos = $this->normalizar([
+            'id'           => Reglas::id('ID de la solicitud'),
             'numero'       => ['label' => 'número de orden', 'type' => 'numeroOrden'],
             'fecha'        => ['label' => 'fecha', 'type' => 'fecha', 'required' => true],
-            'fk_proveedor' => ['label' => 'proveedor', 'type' => 'id'],
-            'fk_status'    => ['label' => 'estado', 'type' => 'id'],
-        ], $datosEntrada);
+            'fk_proveedor' => Reglas::id('proveedor'),
+            'fk_status'    => Reglas::id('estado'),
+        ]);
 
         $id           = $datos['id'];
         $numero       = $datos['numero'];
         $fecha        = $datos['fecha'];
         $fk_proveedor = $datos['fk_proveedor'];
         $fk_status    = $datos['fk_status'];
-
-        $this->set('id', $id)
-            ->set('numero', $numero)
-            ->set('fecha', $fecha)
-            ->set('fk_proveedor', $fk_proveedor)
-            ->set('fk_status', $fk_status);
 
         if (!$this->getModel()->existeProveedor($fk_proveedor)) {
             $this->jsonError('El proveedor seleccionado no existe.', null, 400);
@@ -236,15 +206,14 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function setEliminar(mixed $id, mixed $csrfToken): void
+    private function setEliminar(): void
     {
-        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($id, 'ID de la solicitud');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID de la solicitud');
         $resultado = $this->getModel()->eliminarOrden($id);
         if ($resultado) {
             $this->jsonSuccess(null, 'Solicitud eliminada exitosamente');
@@ -253,38 +222,32 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function setLineas(mixed $ordenId): void
+    private function setLineas(): void
     {
-        $orden_id = Validator::id($ordenId, 'ID de la solicitud');
-        $this->set('orden_id', $orden_id);
+        $orden_id = $this->idCampo('orden_id', 'ID de la solicitud');
         $lineas = $this->getModel()->obtenerLineas($orden_id);
         $orden = $this->getModel()->obtenerOrdenPorId($orden_id);
-        echo json_encode(['success' => true, 'data' => ['lineas' => $lineas, 'orden' => $orden]]);
+        $this->jsonDatos(['lineas' => $lineas, 'orden' => $orden]);
     }
 
-    private function setAgregarLinea(array $datosEntrada): void
+    private function setAgregarLinea(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
-            'orden_id'    => ['label' => 'ID de la solicitud', 'type' => 'id'],
-            'producto_id' => ['label' => 'producto', 'type' => 'id'],
+        $datos = $this->normalizar([
+            'orden_id'    => Reglas::id('ID de la solicitud'),
+            'producto_id' => Reglas::id('producto'),
             'cantidad'    => ['label' => 'cantidad', 'type' => 'entero', 'required' => true, 'min' => 1, 'max' => 99999],
             'precio'      => ['label' => 'precio', 'type' => 'decimal', 'required' => true, 'min' => 0.01],
-        ], $datosEntrada);
+        ]);
 
         $orden_id    = $datos['orden_id'];
         $producto_id = $datos['producto_id'];
         $cantidad    = $datos['cantidad'];
         $precio      = $datos['precio'];
-
-        $this->set('orden_id', $orden_id)
-            ->set('producto_id', $producto_id)
-            ->set('cantidad', $cantidad)
-            ->set('precio', $precio);
 
         $resultado = $this->getModel()->agregarLinea($orden_id, $producto_id, $cantidad, $precio);
         if ($resultado) {
@@ -294,15 +257,14 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function setEliminarLinea(mixed $id, mixed $csrfToken): void
+    private function setEliminarLinea(): void
     {
-        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($id, 'ID de la línea');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID de la línea');
         $resultado = $this->getModel()->eliminarLinea($id);
         if ($resultado) {
             $this->jsonSuccess(null, 'Línea eliminada');

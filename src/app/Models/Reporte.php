@@ -54,7 +54,8 @@ class Reporte extends Model
             SELECT COALESCE(SUM(lv.cantidad * lv.precio), 0) AS total
             FROM orden_de_venta ov
             JOIN lineas_venta lv ON lv.fk_orden = ov.id
-            WHERE MONTH(ov.fecha) = MONTH(CURDATE()) AND YEAR(ov.fecha) = YEAR(CURDATE())
+            WHERE ov.fecha >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+              AND ov.fecha < DATE_ADD(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 1 MONTH)
         ");
         return (float)$stmt->fetch()['total'];
     }
@@ -193,11 +194,7 @@ class Reporte extends Model
             ORDER BY ov.fecha DESC, ov.id DESC
         ";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $totalRecaudado = 0.0;
@@ -247,11 +244,7 @@ class Reporte extends Model
             ORDER BY cantidad_vendida DESC
         ";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $unidades = 0;
@@ -299,11 +292,7 @@ class Reporte extends Model
             ORDER BY total_comprado DESC
         ";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $totalComprado = 0.0;
@@ -345,11 +334,7 @@ class Reporte extends Model
 
         $sql .= " ORDER BY p.nombre ASC";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $valCosto = 0.0;
@@ -395,11 +380,7 @@ class Reporte extends Model
 
         $sql .= " ORDER BY (p.stock_minimo - p.stock) DESC, p.nombre ASC";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $faltantes = 0;
@@ -445,11 +426,7 @@ class Reporte extends Model
             ORDER BY unidades DESC
         ";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $unidades = 0;
@@ -501,11 +478,7 @@ class Reporte extends Model
             ORDER BY oa.fecha DESC, oa.id DESC
         ";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $montoTotal = 0.0;
@@ -555,11 +528,7 @@ class Reporte extends Model
 
         $sql .= " ORDER BY oa.fecha DESC, oa.id DESC";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $unidades = 0;
@@ -583,15 +552,15 @@ class Reporte extends Model
     private function queryCajaDiaria(string $desde, string $hasta): array
     {
         $stmt = $this->getDb()->prepare("
-            SELECT DATE(ov.fecha) AS fecha,
+            SELECT ov.fecha AS fecha,
                    COUNT(DISTINCT ov.id) AS ordenes,
                    COALESCE(SUM(lv.cantidad), 0) AS articulos,
                    COALESCE(SUM(lv.cantidad * lv.precio), 0) AS ventas_brutas,
                    COALESCE(SUM(lv.cantidad * lv.precio), 0) / NULLIF(COUNT(DISTINCT ov.id), 0) AS ticket_promedio
             FROM orden_de_venta ov
             LEFT JOIN lineas_venta lv ON lv.fk_orden = ov.id
-            WHERE DATE(ov.fecha) BETWEEN ? AND ?
-            GROUP BY DATE(ov.fecha)
+            WHERE ov.fecha BETWEEN ? AND ?
+            GROUP BY ov.fecha
             ORDER BY fecha ASC
         ");
         $stmt->bindParam(1, $desde, \PDO::PARAM_STR);
@@ -643,11 +612,7 @@ class Reporte extends Model
 
         $sql .= " ORDER BY sc.id DESC";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $activas = 0;
@@ -702,11 +667,7 @@ class Reporte extends Model
             ORDER BY ganancia_total DESC, unidades_vendidas DESC
         ";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         $ingresos = 0.0;
@@ -750,11 +711,7 @@ class Reporte extends Model
 
         $sql .= " ORDER BY a.fecha DESC, a.id DESC";
 
-        $stmt = $this->getDb()->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->execute();
+        $stmt = $this->ejecutarConsulta($sql, $params);
         $filas = $stmt->fetchAll();
 
         return [
@@ -764,6 +721,21 @@ class Reporte extends Model
                 'total_asesorias' => count($filas),
             ]
         ];
+    }
+
+    /**
+     * Prepara, enlaza y ejecuta una consulta de reporte.
+     * Centraliza el enlace de parámetros que antes se repetía en cada reporte.
+     */
+    private function ejecutarConsulta(string $sql, array $params): \PDOStatement
+    {
+        $stmt = $this->getDb()->prepare($sql);
+        foreach ($params as $clave => $valor) {
+            $stmt->bindValue($clave, $valor);
+        }
+        $stmt->execute();
+
+        return $stmt;
     }
 
     /**

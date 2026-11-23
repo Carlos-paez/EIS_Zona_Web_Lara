@@ -77,8 +77,7 @@
         var method = String(opciones.method || opciones.type || 'GET').toUpperCase();
 
         // Mensajes y comportamiento por defecto
-        var errorMessage = opciones.errorMessage ||
-            'No se pudo conectar con el servidor. Intenta de nuevo.';
+        var errorMessage = opciones.errorMessage || EIS.ERROR_CONEXION;
         var serverErrorMessage = opciones.serverErrorMessage ||
             opciones.errorMessage ||
             'No se pudo completar la operación. Intenta de nuevo.';

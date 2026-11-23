@@ -163,9 +163,6 @@
         <!-- Manual de Usuario - Ayuda incrustada en el sistema -->
         <li><a href="?pagina=manual_usuario" class="sidenav-link<?php echo $pagina === 'manual_usuario' ? ' active' : ''; ?>"><i
                     class="material-icons left">menu_book</i>Manual de Usuario</a></li>
-        <!-- Alternar tema oscuro/claro (manejado por JS en app.init.js) -->
-        <li><a class="sidenav-link" id="themeToggle" style="cursor:pointer;"><i class="material-icons left"
-                    id="themeIcon">dark_mode</i><span id="themeLabel">Modo Oscuro</span></a></li>
         <!-- Cerrar sesión - Redirige al login -->
         <li><a href="?pagina=login" class="sidenav-link"><i class="material-icons left">logout</i>Cerrar Sesión</a></li>
     </ul>
@@ -189,6 +186,14 @@
                     <?php if (!empty($headerExtra)): ?>
                         <li class="header-extra"><?php echo $headerExtra; ?></li>
                     <?php endif; ?>
+                    <!-- Alternar tema oscuro/claro en la barra superior (manejado por JS en app.init.js) -->
+                    <li>
+                        <a class="tooltipped nav-theme-toggle white-text" id="themeToggle" data-position="bottom"
+                            data-tooltip="Cambiar tema">
+                            <i class="material-icons" id="themeIcon">dark_mode</i>
+                            <span class="hide-on-small-only" id="themeLabel">Modo Oscuro</span>
+                        </a>
+                    </li>
                     <!-- Reloj digital actualizado por JS (solo ícono en móvil) -->
                     <li><span id="clock" class="white-text"
                             style="font-size:0.8rem;padding-right:0.5rem;opacity:0.85;"><i class="material-icons left"

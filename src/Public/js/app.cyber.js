@@ -318,7 +318,7 @@ $(function () {
             actualizarContadores();
         }).fail(function () {
             $('#cyberGrid').html('<div class="row"><div class="col s12 center-align" style="color:var(--text-muted);padding:2rem 0;"><i class="material-icons" style="font-size:3rem;display:block;margin-bottom:0.5rem;opacity:0.3;">cloud_off</i> No se pudo conectar con el servidor. Intenta de nuevo.</div></div>');
-            EIS.toast('No se pudo conectar con el servidor. Intenta de nuevo.', 'red', 'error');
+            EIS.toast(EIS.ERROR_CONEXION, 'red', 'error');
         });
     }
 
@@ -375,7 +375,7 @@ $(function () {
                     onSuccess: function () {
                         cargarEstado();
                     },
-                    errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+                    errorMessage: EIS.ERROR_CONEXION
                 });
             }
         }
@@ -464,7 +464,7 @@ $(function () {
                 $('#cyberModal').modal('close');
                 cargarEstado();
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         }).always(function () {
             $btn.prop('disabled', false);
         });
@@ -560,7 +560,7 @@ $(function () {
                 $('#modalConfirmarEliminar').modal('close');
                 cargarEstado();
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         }).always(function () {
             $btn.prop('disabled', false).html('<i class="material-icons left">delete_forever</i> Eliminar');
         });
@@ -599,7 +599,7 @@ $(function () {
             },
             onError: function (r, xhr) {
                 if (xhr) {
-                    $('#pcFormErrorMessage').text('No se pudo conectar con el servidor. Intenta de nuevo.');
+                    $('#pcFormErrorMessage').text(EIS.ERROR_CONEXION);
                     $('#pcFormError').slideDown(300);
                 }
             }

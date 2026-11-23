@@ -8,6 +8,23 @@
 // colisiones con otras variables/objetos en el ámbito global
 var EIS = {};
 
+// Texto y piezas repetidas en todos los módulos del sistema.
+EIS.ERROR_CONEXION = 'No se pudo conectar con el servidor. Intenta de nuevo.';
+
+EIS.accionGuardar = function (id) {
+    return id ? 'actualizar' : 'crear';
+};
+
+EIS.filaVacia = function (colspan, icono, texto, compacta) {
+    var estilo = compacta
+        ? 'text-align:center;color:var(--text-muted);'
+        : 'text-align:center;padding:2rem;color:var(--text-muted);';
+    var htmlIcono = icono
+        ? '<i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">' + icono + '</i>'
+        : '';
+    return '<tr><td colspan="' + colspan + '" style="' + estilo + '">' + htmlIcono + texto + '</td></tr>';
+};
+
 // =====================================================================
 // FUNCIÓN: debounce(fn, delay)
 // PROPÓSITO: Limita la frecuencia de ejecución de una función.

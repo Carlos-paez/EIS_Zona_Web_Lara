@@ -23,7 +23,7 @@ $(function () {
             tbody.empty();
 
             if (!r.data || r.data.length === 0) {
-                tbody.html('<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted);"><i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">devices_other</i>No hay activos registrados</td></tr>');
+                tbody.html(EIS.filaVacia(5, 'devices_other', 'No hay activos registrados'));
                 EIS.datatableRefresh('#tabla-activos');
                 return;
             }
@@ -102,7 +102,7 @@ $(function () {
                 M.updateTextFields();
                 $('#modal-activo').modal('open');
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -114,7 +114,7 @@ $(function () {
         // en pantalla de forma persistente a través de fieldErrors.
 
         var id = $('#activo-id').val();
-        var accion = id ? 'actualizar' : 'crear';
+        var accion = EIS.accionGuardar(id);
         EIS.ajax.form(API + accion, $form, {
             successToast: true,
             onSuccess: function () {
@@ -122,7 +122,7 @@ $(function () {
                 refrescarKPI();
                 refrescarTabla();
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -136,7 +136,7 @@ $(function () {
                     refrescarKPI();
                     refrescarTabla();
                 },
-                errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+                errorMessage: EIS.ERROR_CONEXION
             });
         }
     });

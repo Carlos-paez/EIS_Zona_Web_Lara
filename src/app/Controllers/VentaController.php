@@ -2,8 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Core\Reglas;
 use App\Core\Logger;
-use App\Core\Router;
 use App\Core\ValidationException;
 use App\Core\Validator;
 use App\Models\Cliente;
@@ -11,29 +11,11 @@ use App\Models\Venta;
 
 class VentaController extends BaseController
 {
-    private Venta $model;
-
-    public function __construct()
-    {
-        $this->setModel(new Venta());
-    }
-
-    public function getModel(): Venta
-    {
-        return $this->model;
-    }
-
-    public function setModel(Venta $model): self
-    {
-        $this->model = $model;
-        return $this;
-    }
+    protected const MODELO = Venta::class;
 
     public function handle(): void
     {
         header('Content-Type: application/json');
-
-        $this->cargarRequest();
 
         $action = $this->get('action', '');
 
@@ -41,8 +23,8 @@ class VentaController extends BaseController
             match ($action) {
                 'productos'     => $this->setProductos(),
                 'clientes'      => $this->setClientes(),
-                'buscarCliente' => $this->setBuscarCliente($this->get('cedula', '')),
-                'registrar'     => $this->setRegistrar($this->getAll()),
+                'buscarCliente' => $this->setBuscarCliente(),
+                'registrar'     => $this->setRegistrar(),
                 default         => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (ValidationException $e) {
@@ -66,53 +48,46 @@ class VentaController extends BaseController
 
     private function setClientes(): void
     {
-        $clientes = (new Cliente())->obtenerClientes();
+        $clientes = $this->modelo(Cliente::class)->obtenerClientes();
         $this->jsonSuccess($clientes);
     }
 
-    private function setBuscarCliente(mixed $cedula): void
+    private function setBuscarCliente(): void
     {
-        $cedula = Validator::texto($cedula ?? '', 'cédula', ['required' => false, 'max' => 20]);
-        $this->set('cedula', $cedula);
+        $cedula = $this->normalizarCampo('cedula', $this->get('cedula', ''), ['label' => 'cédula', 'type' => 'texto', 'required' => false, 'max' => 20]);
         if ($cedula === '') {
             $this->jsonSuccess(null);
             return;
         }
-        $cliente = (new Cliente())->obtenerClientePorCedula($cedula);
+        $cliente = $this->modelo(Cliente::class)->obtenerClientePorCedula($cedula);
         $this->jsonSuccess($cliente ?: null);
     }
 
-    private function setRegistrar(array $datosEntrada): void
+    private function setRegistrar(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
+        $datos = $this->normalizar([
             'ciudadano' => ['label' => 'nombre del cliente', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => Validator::MAX_NOMBRE, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El nombre del cliente contiene caracteres no permitidos'],
             'cedula'    => ['label' => 'cédula', 'type' => 'cedula'],
-            'direccion' => ['label' => 'dirección', 'type' => 'texto', 'required' => false, 'max' => Validator::MAX_DIRECCION, 'pattern' => Validator::patron('aplicacion.direccion'), 'patternMessage' => 'La dirección contiene caracteres no permitidos'],
+            'direccion' => Reglas::direccion(Validator::MAX_DIRECCION),
             'telefono'  => ['label' => 'teléfono', 'type' => 'telefono'],
-        ], $datosEntrada);
+        ]);
 
         $ciudadano = $datos['ciudadano'];
         $cedula    = $datos['cedula'];
         $direccion = $datos['direccion'];
         $telefono  = $datos['telefono'];
         try {
-            $items = Validator::itemsVenta($datosEntrada['items'] ?? '');
+            $items = Validator::itemsVenta($this->get('items', ''));
         } catch (\InvalidArgumentException $e) {
             throw new ValidationException(['items' => $e->getMessage()]);
         }
 
-        $this->set('ciudadano', $ciudadano)
-            ->set('cedula', $cedula)
-            ->set('direccion', $direccion)
-            ->set('telefono', $telefono)
-            ->set('items', $items);
-
-        $usuarioId = (int)($_SESSION['user_id'] ?? 0);
+        $usuarioId = $this->usuarioId();
 
         $orden_id = $this->getModel()->registrarVenta($items, $ciudadano, $cedula, $direccion, $telefono, $usuarioId);
         if ($orden_id) {

@@ -70,7 +70,7 @@ $(function () {
 
             // Si no hay productos, muestro un mensaje de tabla vacía
             if (!r.data || r.data.length === 0) {
-                tbody.html('<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);"><i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">inventory_2</i>No hay productos registrados</td></tr>');
+                tbody.html(EIS.filaVacia(6, 'inventory_2', 'No hay productos registrados'));
                 $('.result-count').text('0 productos'); // Actualizo el contador
                 return; // Termino porque no hay productos que mostrar
             }
@@ -239,7 +239,7 @@ $(function () {
             var tbody = $('#tabla-categorias tbody');
             tbody.empty();
             if (!r.data.length) {
-                tbody.html('<tr><td colspan="2" style="text-align:center;padding:2rem;color:var(--text-muted);"><i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">category</i>Sin categorías</td></tr>');
+                tbody.html(EIS.filaVacia(2, 'category', 'Sin categorías'));
                 EIS.datatableRefresh('#tabla-categorias');
                 return;
             }
@@ -288,7 +288,7 @@ $(function () {
                 M.updateTextFields();
                 cargarCategorias();
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -317,7 +317,7 @@ $(function () {
                 onSuccess: function () {
                     cargarCategorias();
                 },
-                errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+                errorMessage: EIS.ERROR_CONEXION
             });
         }
     });
@@ -432,7 +432,7 @@ $(function () {
         // campo, que mostramos en pantalla de forma persistente.
 
         var id = $('#producto-id').val();
-        var accion = id ? 'actualizar' : 'crear';
+        var accion = EIS.accionGuardar(id);
         var data = $form.serialize();
 
         EIS.ajax.post(API + accion, data, {

@@ -4,7 +4,6 @@ namespace App\Controllers;
 
 use App\Core\Exporter;
 use App\Core\Logger;
-use App\Core\Router;
 use App\Core\ValidationException;
 use App\Core\Validator;
 use App\Models\Reporte;
@@ -17,22 +16,7 @@ use App\Models\Reporte;
  */
 class ReporteController extends BaseController
 {
-    private Reporte $model;
-
-    public function __construct()
-    {
-        $this->setModel(new Reporte());
-    }
-
-    public function getModel(): Reporte
-    {
-        return $this->model;
-    }
-
-    public function setModel(Reporte $model): void
-    {
-        $this->model = $model;
-    }
+    protected const MODELO = Reporte::class;
 
     /**
      * @return array<string,mixed>
@@ -55,42 +39,39 @@ class ReporteController extends BaseController
 
     public function handle(): void
     {
-        $this->cargarRequest();
-
         $action = $this->get('action', '');
 
         try {
             match ($action) {
                 'kpis'      => $this->setKpis(),
                 'filtros'   => $this->setFiltros(),
-                'consultar' => $this->setConsultar($this->getAll()),
-                'exportar'  => $this->setExportar($this->getAll()),
-                default     => $this->json(false, null, 'La acción solicitada no es válida.'),
+                'consultar' => $this->setConsultar(),
+                'exportar'  => $this->setExportar(),
+                default     => $this->jsonSimple(false, null, 'La acción solicitada no es válida.'),
             };
         } catch (ValidationException $e) {
             http_response_code(422);
-            $this->json(false, ['fieldErrors' => $e->errores()], $e->getMessage());
+            $this->jsonSimple(false, ['fieldErrors' => $e->errores()], $e->getMessage());
         } catch (\InvalidArgumentException $e) {
-            $this->json(false, null, $e->getMessage());
+            $this->jsonSimple(false, null, $e->getMessage());
         } catch (\Exception $e) {
             Logger::error($e, 'Reportes');
-            $this->json(false, null, 'Ocurrió un error interno. Intenta de nuevo.');
+            $this->jsonSimple(false, null, 'Ocurrió un error interno. Intenta de nuevo.');
         }
     }
 
     private function setKpis(): void
     {
-        $this->json(true, $this->getModel()->kpis());
+        $this->jsonSimple(true, $this->getModel()->kpis());
     }
 
     private function setFiltros(): void
     {
-        $this->json(true, $this->getModel()->catalogosFiltros());
+        $this->jsonSimple(true, $this->getModel()->catalogosFiltros());
     }
 
-    private function setConsultar(array $datosEntrada): void
+    private function setConsultar(): void
     {
-        $this->setInput($datosEntrada);
         $datos = $this->validarFiltros();
 
         $tipo = $datos['tipo'];
@@ -110,15 +91,14 @@ class ReporteController extends BaseController
         $resultado = $this->getModel()->consultar($tipo, $desde, $hasta, $filtros);
 
         header('Content-Type: application/json');
-        echo json_encode(['success' => true, 'data' => $resultado]);
+        $this->jsonDatos($resultado);
     }
 
-    private function setExportar(array $datosEntrada): void
+    private function setExportar(): void
     {
-        $this->setInput($datosEntrada);
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!$this->csrfValido()) {
             header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
+            $this->jsonFallo('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.');
             return;
         }
 
@@ -162,9 +142,6 @@ class ReporteController extends BaseController
         if ($this->has('estado_cyber') && $this->get('estado_cyber') !== '') {
             $filtros['estado'] = (int)$this->get('estado_cyber');
         }
-        foreach ($filtros as $campo => $valor) {
-            $this->set($campo, $valor);
-        }
         return $filtros;
     }
 
@@ -200,10 +177,7 @@ class ReporteController extends BaseController
             $reglas['formato'] = ['label' => 'formato de salida', 'type' => 'enum', 'allowed' => ['csv', 'excel', 'pdf'], 'required' => true];
         }
 
-        $datos = $this->validarCampos($reglas, $this->getAll());
-        foreach ($datos as $campo => $valor) {
-            $this->set($campo, $valor);
-        }
+        $datos = $this->normalizar($reglas);
 
         if (isset($datos['desde']) && isset($datos['hasta']) && $datos['desde'] !== '' && $datos['hasta'] !== '') {
             if ($datos['hasta'] < $datos['desde']) {
@@ -214,12 +188,4 @@ class ReporteController extends BaseController
         return $datos;
     }
 
-    private function json(bool $success, mixed $data = null, string $error = ''): void
-    {
-        header('Content-Type: application/json');
-        $result = ['success' => $success];
-        if ($data !== null) $result['data'] = $data;
-        if ($error) $result['error'] = $error;
-        echo json_encode($result);
-    }
 }

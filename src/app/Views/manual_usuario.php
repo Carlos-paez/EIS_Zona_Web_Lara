@@ -147,7 +147,7 @@
     .qs-card span { display: block; margin-top: 0.1rem; font-size: 0.76rem; line-height: 1.4; color: var(--text-muted); }
 
     /* ===== Índice ===== */
-    .manual-toc { margin-bottom: 1.15rem; }
+    .manual-toc { margin-bottom: 1.15rem; scroll-margin-top: 90px; }
     .manual-toc .card-content { padding-bottom: 1.3rem; }
     .manual-toc-head {
         display: flex;
@@ -197,6 +197,7 @@
         grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
         gap: 0.5rem;
     }
+    .manual-toc-grid[hidden] { display: none; }
     .manual-toc-item {
         display: flex;
         align-items: flex-start;
@@ -242,8 +243,56 @@
     .manual-toc-item small { display: block; margin-top: 0.08rem; color: var(--text-muted); font-size: 0.72rem; line-height: 1.35; }
     .manual-toc-empty { margin: 0.7rem 0 0; color: var(--text-muted); font-size: 0.82rem; }
 
+    /* Resultados de la búsqueda por palabras clave */
+    .manual-toc-results { display: grid; gap: 0.4rem; margin-top: 0.15rem; }
+    .manual-toc-results[hidden] { display: none; }
+    .manual-toc-result {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.6rem;
+        width: 100%;
+        padding: 0.6rem 0.7rem;
+        border: 1px solid var(--border-light);
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--text);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition: var(--transition);
+    }
+    .manual-toc-result:hover,
+    .manual-toc-result:focus { border-color: var(--primary); background: var(--surface-hover); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+    .res-badge {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        height: 21px;
+        padding: 0 0.45rem;
+        border-radius: 999px;
+        background: var(--surface-hover);
+        color: var(--primary);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+    [data-theme="dark"] .res-badge { color: var(--primary-light); }
+    .res-text { min-width: 0; }
+    .res-text strong { display: block; font-size: 0.82rem; line-height: 1.3; }
+    .res-text small { display: block; margin-top: 0.08rem; color: var(--text-muted); font-size: 0.72rem; line-height: 1.35; }
+    .res-text mark { padding: 0 1px; border-radius: 3px; background: #fff3cd; color: #5f4200; }
+    [data-theme="dark"] .res-text mark { background: #6b5514; color: #fff8dc; }
+    .manual-hit { outline: 2px solid var(--primary) !important; outline-offset: 3px; border-radius: 8px; }
+
     /* ===== Secciones ===== */
     .manual-section { scroll-margin-top: 90px; margin-bottom: 0.9rem; overflow: hidden; }
+    .manual-section .manual-subtitle,
+    .manual-section .manual-step,
+    .manual-section .manual-box,
+    .manual-section .manual-tip,
+    .manual-section .manual-warn,
+    .manual-section .manual-table tbody tr { scroll-margin-top: 105px; }
     .manual-section .card-content { padding: 1.35rem 1.45rem 1.45rem; }
     .manual-section-head { display: flex; align-items: center; gap: 0.8rem; }
     .manual-section-icon {
@@ -617,7 +666,8 @@
         .manual-hero,
         .manual-figure .fig-open,
         .manual-back,
-        .manual-toc-empty { display: none !important; }
+        .manual-toc-empty,
+        .manual-toc-results { display: none !important; }
 
         main,
         main .container {
@@ -1149,7 +1199,7 @@
             <span class="card-title"><i class="material-icons">toc</i> Contenido</span>
             <div class="manual-search">
                 <i class="material-icons">search</i>
-                <input id="manual-toc-search" type="search" placeholder="Buscar módulo…" aria-label="Buscar módulo en el manual">
+                <input id="manual-toc-search" type="search" placeholder="Buscar módulo o acción…" aria-label="Buscar módulos y acciones en el manual">
             </div>
         </div>
         <div class="manual-toc-grid">
@@ -1210,7 +1260,8 @@
                 <span class="toc-text"><span class="toc-num">14</span><strong>Consejos y seguridad</strong><small>Buenas prácticas y referencia rápida</small></span>
             </a>
         </div>
-        <p class="manual-toc-empty" id="manual-toc-empty" hidden>No se encontró ningún módulo. Prueba con otra palabra.</p>
+        <div class="manual-toc-results" id="manual-toc-results" hidden aria-live="polite"></div>
+        <p class="manual-toc-empty" id="manual-toc-empty" hidden>No se encontró ningún módulo ni acción. Prueba con otra palabra.</p>
     </div>
 </div>
 
@@ -2006,21 +2057,265 @@
 
 <script>
 (function () {
-    /* ===== Buscador del índice ===== */
+    /* Si el PDF o la impresión se hacen con un filtro activo, debe capturarse el índice completo. */
+    var prepararIndiceParaPdf = function () { return function () {}; };
+
+    /* ===== Buscador de módulos y acciones ===== */
     var input = document.getElementById('manual-toc-search');
     if (input) {
         var items = Array.prototype.slice.call(document.querySelectorAll('.manual-toc-item'));
+        var grid = document.querySelector('.manual-toc-grid');
+        var results = document.getElementById('manual-toc-results');
         var empty = document.getElementById('manual-toc-empty');
-        input.addEventListener('input', function () {
-            var q = this.value.trim().toLowerCase();
-            var visible = 0;
-            items.forEach(function (item) {
-                var match = !q || item.textContent.toLowerCase().indexOf(q) !== -1;
-                item.style.display = match ? '' : 'none';
-                if (match) visible++;
+        var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var indice = [];
+        var visibles = [];
+        var limite = 14;
+
+        function normalizar(texto) {
+            var out = String(texto).toLowerCase();
+            return out.normalize ? out.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : out;
+        }
+
+        /* Quita iconos y numeración para que no contaminen las palabras clave. */
+        function textoVisible(el) {
+            if (!el) return '';
+            var clon = el.cloneNode(true);
+            var ruido = clon.querySelectorAll('i.material-icons, .step-num, .fig-num, .toc-num');
+            Array.prototype.forEach.call(ruido, function (n) {
+                if (n.parentNode) n.parentNode.removeChild(n);
             });
-            if (empty) empty.hidden = visible !== 0;
+            return (clon.textContent || '').replace(/\s+/g, ' ').trim();
+        }
+
+        function escapar(texto) {
+            return String(texto).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+
+        function resaltar(texto, q) {
+            var seguro = escapar(texto);
+            var limpio = String(q || '').trim();
+            if (!limpio) return seguro;
+            var patron = limpio.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            try {
+                return seguro.replace(new RegExp('(' + patron + ')', 'ig'), '<mark>$1</mark>');
+            } catch (e) {
+                return seguro;
+            }
+        }
+
+        function resumen(texto, max) {
+            return texto.length > max ? texto.slice(0, max - 1).trim() + '…' : texto;
+        }
+
+        function construirIndice() {
+            var salida = [];
+            var secciones = Array.prototype.slice.call(document.querySelectorAll('.manual-section'));
+
+            secciones.forEach(function (seccion, i) {
+                var id = seccion.id || '';
+                if (!id) return;
+
+                var titulo = textoVisible(seccion.querySelector('.manual-section-head h3')) || ('Módulo ' + (i + 1));
+                var kicker = textoVisible(seccion.querySelector('.manual-kicker')) || ('Módulo ' + (i + 1));
+                var toc = document.querySelector('.manual-toc-item[href="#' + id + '"]');
+                var tocTexto = textoVisible(toc);
+                var hash = '#' + id;
+
+                salida.push({
+                    tipo: 'Módulo',
+                    titulo: titulo,
+                    contexto: kicker,
+                    texto: normalizar(titulo + ' ' + kicker + ' ' + tocTexto),
+                    destino: seccion,
+                    hash: hash,
+                    orden: salida.length
+                });
+
+                var subtitulo = '';
+                var nodos = seccion.querySelectorAll('.manual-subtitle, .manual-step, .manual-box, .manual-tip, .manual-warn, .manual-table tbody tr');
+
+                Array.prototype.forEach.call(nodos, function (nodo) {
+                    var texto = textoVisible(nodo);
+                    if (!texto) return;
+
+                    if (nodo.classList.contains('manual-subtitle')) {
+                        subtitulo = texto;
+                        salida.push({
+                            tipo: 'Acción',
+                            titulo: texto,
+                            contexto: titulo + (subtitulo ? ' · ' + subtitulo : ''),
+                            texto: normalizar(texto + ' ' + titulo + ' ' + kicker + ' ' + texto),
+                            destino: nodo,
+                            hash: hash,
+                            orden: salida.length
+                        });
+                        return;
+                    }
+
+                    var tipo = 'Paso';
+                    var tituloEntrada = texto;
+                    var contexto = titulo + (subtitulo ? ' · ' + subtitulo : '');
+
+                    if (nodo.classList.contains('manual-box')) {
+                        tipo = 'Opción';
+                        tituloEntrada = textoVisible(nodo.querySelector('strong')) || texto;
+                        if (texto !== tituloEntrada) contexto += ' · ' + texto;
+                    } else if (nodo.classList.contains('manual-tip')) {
+                        tipo = 'Tip';
+                        tituloEntrada = 'Tip: ' + texto;
+                    } else if (nodo.classList.contains('manual-warn')) {
+                        tipo = 'Cuidado';
+                        tituloEntrada = 'Cuidado: ' + texto;
+                    } else if (nodo.tagName === 'TR') {
+                        tipo = 'Detalle';
+                        tituloEntrada = textoVisible(nodo.querySelectorAll('td')[0]) || texto;
+                        contexto += ' · ' + texto;
+                    }
+
+                    salida.push({
+                        tipo: tipo,
+                        titulo: tituloEntrada,
+                        contexto: contexto,
+                        texto: normalizar(texto + ' ' + subtitulo + ' ' + titulo + ' ' + kicker),
+                        destino: nodo,
+                        hash: hash,
+                        orden: salida.length
+                    });
+                });
+            });
+
+            return salida;
+        }
+
+        function puntuar(entrada, q) {
+            var titulo = normalizar(entrada.titulo);
+            var contexto = normalizar(entrada.contexto);
+            if (titulo === q) return 0;
+            if (titulo.indexOf(q) === 0) return 1;
+            if (titulo.indexOf(q) !== -1) return 2;
+            if (contexto.indexOf(q) !== -1) return 3;
+            return 4;
+        }
+
+        function limpiarMarcas() {
+            Array.prototype.forEach.call(document.querySelectorAll('.manual-hit'), function (n) {
+                if (n._manualHitTimer) {
+                    clearTimeout(n._manualHitTimer);
+                    n._manualHitTimer = null;
+                }
+                n.classList.remove('manual-hit');
+            });
+        }
+
+        function marcarDestino(destino) {
+            limpiarMarcas();
+            destino.classList.add('manual-hit');
+            destino._manualHitTimer = setTimeout(function () {
+                destino.classList.remove('manual-hit');
+                destino._manualHitTimer = null;
+            }, 2200);
+        }
+
+        function irAElemento(destino, hash) {
+            if (!destino) return;
+            destino.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+            marcarDestino(destino);
+            if (hash) {
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', hash);
+                } else {
+                    window.location.hash = hash;
+                }
+            }
+        }
+
+        function irACapitulo(item) {
+            var href = item.getAttribute('href') || '';
+            if (href.charAt(0) !== '#') return;
+            irAElemento(document.getElementById(href.slice(1)), href);
+        }
+
+        function aplicarFiltro(q) {
+            var raw = String(q || '');
+            var buscar = normalizar(raw.trim());
+
+            items.forEach(function (item) { item.style.display = ''; });
+
+            if (!buscar) {
+                visibles = [];
+                if (grid) grid.hidden = false;
+                if (results) { results.hidden = true; results.innerHTML = ''; }
+                if (empty) empty.hidden = true;
+                return;
+            }
+
+            if (grid) grid.hidden = true;
+
+            visibles = indice.filter(function (entrada) {
+                return entrada.texto.indexOf(buscar) !== -1;
+            }).sort(function (a, b) {
+                var pa = puntuar(a, buscar);
+                var pb = puntuar(b, buscar);
+                return pa === pb ? a.orden - b.orden : pa - pb;
+            }).slice(0, limite);
+
+            if (results) {
+                results.innerHTML = visibles.map(function (entrada, i) {
+                    return '<button type="button" class="manual-toc-result" data-idx="' + i + '">' +
+                        '<span class="res-badge">' + escapar(entrada.tipo) + '</span>' +
+                        '<span class="res-text"><strong>' + resaltar(resumen(entrada.titulo, 110), raw) + '</strong>' +
+                        '<small>' + resaltar(resumen(entrada.contexto, 120), raw) + '</small></span>' +
+                        '</button>';
+                }).join('');
+                results.hidden = visibles.length === 0;
+            }
+            if (empty) empty.hidden = visibles.length !== 0;
+        }
+
+        items.forEach(function (item) {
+            item.addEventListener('click', function (e) {
+                e.preventDefault();
+                irACapitulo(this);
+            });
         });
+
+        if (results) {
+            results.addEventListener('click', function (e) {
+                var boton = e.target;
+                while (boton && boton !== results && !(boton.classList && boton.classList.contains('manual-toc-result'))) {
+                    boton = boton.parentNode;
+                }
+                if (!boton || boton === results) return;
+                var entrada = visibles[Number(boton.getAttribute('data-idx'))];
+                if (entrada) irAElemento(entrada.destino, entrada.hash);
+            });
+        }
+
+        input.addEventListener('input', function () {
+            aplicarFiltro(this.value);
+        });
+
+        input.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            if (visibles.length) {
+                irAElemento(visibles[0].destino, visibles[0].hash);
+            } else if (!String(input.value).trim() && items.length) {
+                irACapitulo(items[0]);
+            }
+        });
+
+        indice = construirIndice();
+
+        prepararIndiceParaPdf = function () {
+            var q = input.value;
+            aplicarFiltro('');
+            limpiarMarcas();
+            return function () { aplicarFiltro(q); };
+        };
     }
 
     /* ===== Exportar a PDF =====
@@ -2033,6 +2328,7 @@
 
     var root = document.documentElement;
     var prevTheme = null;
+    var restituirBusqueda = function () {};
     var generando = false;
 
     /* Medidas A4 (mm). El contenido de 184 mm equivale a 695 px a 96 dpi. */
@@ -2062,6 +2358,7 @@
     function forceLightTheme() {
         if (prevTheme === null) {
             prevTheme = root.getAttribute('data-theme') || 'light';
+            restituirBusqueda = prepararIndiceParaPdf();
         }
         root.setAttribute('data-theme', 'light');
         sellarFecha();
@@ -2072,6 +2369,8 @@
             root.setAttribute('data-theme', prevTheme);
             prevTheme = null;
         }
+        restituirBusqueda();
+        restituirBusqueda = function () {};
     }
 
     /* Cubre también la impresión con Ctrl+P desde el modo oscuro. */
@@ -2353,6 +2652,18 @@
         });
     }
 
+    /* El CSS global usa scroll-behavior: smooth; aquí los saltos deben ser inmediatos
+       para no perder la posición del índice al capturar y al restaurar. */
+    function fijarScroll(x, y) {
+        var previo = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        try {
+            window.scrollTo(x, y);
+        } finally {
+            root.style.scrollBehavior = previo;
+        }
+    }
+
     /* --- Exportación completa --- */
     function exportarManual() {
         if (generando) return;
@@ -2376,7 +2687,7 @@
             quitarAviso(aviso);
             btn.disabled = false;
             generando = false;
-            window.scrollTo(scrollX, scrollY);
+            fijarScroll(scrollX, scrollY);
         }
 
         actualizarAviso(aviso, 2, 'Preparando el documento…');
@@ -2385,7 +2696,7 @@
             .then(function () {
                 forceLightTheme();
                 root.classList.add('manual-exporting');
-                window.scrollTo(0, 0);
+                fijarScroll(0, 0);
                 actualizarAviso(aviso, 4, 'Preparando el documento…');
                 return conLimite(prepararImagenes(), 6000);
             })

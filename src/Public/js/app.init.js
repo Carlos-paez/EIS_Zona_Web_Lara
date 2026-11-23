@@ -80,8 +80,8 @@ $(function () {
 
     // ================================================================
     // EVENTO: Click en #themeToggle (cambio de tema)
-    // Cuando el usuario hace clic en el ítem del sidebar para cambiar
-    // entre tema oscuro y claro.
+    // Cuando el usuario hace clic en el botón de la barra superior para
+    // cambiar entre tema oscuro y claro.
     // ================================================================
     $(document).on('click', '#themeToggle', function () {
         // Determino el nuevo tema: si es dark -> light, si no -> dark

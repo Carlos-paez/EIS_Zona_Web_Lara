@@ -46,7 +46,7 @@ $(function () {
             onError: function (r, xhr) {
                 if (xhr) {
                     $('#posLoading').html('<i class="material-icons" style="font-size:3rem;display:block;margin-bottom:0.5rem;opacity:0.3;">cloud_off</i> No se pudo conectar con el servidor. Intenta de nuevo.');
-                    EIS.toast('No se pudo conectar con el servidor. Intenta de nuevo.', 'red', 'error');
+                    EIS.toast(EIS.ERROR_CONEXION, 'red', 'error');
                 } else {
                     EIS.toast((r && r.error) || 'No se pudieron cargar los productos. Intenta de nuevo.', 'red', 'error');
                 }
@@ -490,7 +490,7 @@ $(function () {
                 cargarProductos();
                 cargarClientes();
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         }).always(function () {
             $btn.prop('disabled', false);
         });

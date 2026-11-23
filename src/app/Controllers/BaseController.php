@@ -3,40 +3,131 @@
 namespace App\Controllers;
 
 use App\Core\Logger;
+use App\Core\Model;
 use App\Core\ValidationException;
 use App\Core\Validator;
 
 abstract class BaseController
 {
     /**
-     * Datos hidratados desde request
+     * Modelo principal del controlador. Cada controlador lo declara una sola
+     * vez; la clase base se encarga de instanciarlo y compartirlo.
+     */
+    protected const MODELO = Model::class;
+
+    /**
+     * Datos crudos de la petición ($_GET + $_POST). Se leen una sola vez y
+     * nunca se modifican: son la fuente de verdad del request.
+     */
+    private array $request = [];
+
+    /**
+     * Datos validados/normalizados. Se asignan una sola vez por acción a
+     * través de normalizar(), nunca campo por campo desde los controladores.
      */
     protected array $input = [];
 
-    /**
-     * Errores de validación
-     */
+    /** Errores de validación de la petición. */
     protected array $errors = [];
 
-    /**
-     * Resultado de la operación
-     */
+    /** Resultado de la operación. */
     protected array $result = [];
 
     /**
-     * Punto único de entrada del estado de la petición.
+     * Modelos instanciados durante la petición, indexados por clase. Así un
+     * modelo auxiliar (p. ej. Cliente) se crea una sola vez aunque lo usen
+     * varios métodos del controlador.
      *
-     * Los controladores no leen $_GET/$_POST directamente: cargan aquí los
-     * datos crudos y a partir de ese momento trabajan solo con set()/get().
-     * POST prevalece sobre GET cuando una clave aparece en ambos.
+     * @var array<class-string<Model>,Model>
      */
-    protected function cargarRequest(): self
+    private array $modelos = [];
+
+    public function __construct()
     {
-        return $this->setInput(array_merge($_GET, $_POST));
+        // Única lectura del request en toda la petición.
+        $this->cargarRequest();
     }
 
     /**
-     * Obtener todos los datos hidratados (getter)
+     * Recarga el request crudo (útil en pruebas o scripts CLI).
+     * No altera los datos ya normalizados.
+     */
+    protected function cargarRequest(): self
+    {
+        $this->request = array_merge($_GET, $_POST);
+        return $this;
+    }
+
+    /**
+     * Modelo principal del controlador (creado una sola vez).
+     */
+    public function getModel(): Model
+    {
+        $clase = static::MODELO;
+
+        if (!isset($this->modelos[$clase])) {
+            $this->modelos[$clase] = new $clase();
+        }
+
+        return $this->modelos[$clase];
+    }
+
+    /**
+     * Permite inyectar el modelo (tests, decoradores, etc.).
+     */
+    public function setModel(Model $model): self
+    {
+        $this->modelos[static::MODELO] = $model;
+        return $this;
+    }
+
+    /**
+     * Devuelve un modelo auxiliar, instanciándolo como máximo una vez.
+     *
+     * @param class-string<Model> $clase
+     */
+    protected function modelo(string $clase): Model
+    {
+        if (!isset($this->modelos[$clase])) {
+            $this->modelos[$clase] = new $clase();
+        }
+
+        return $this->modelos[$clase];
+    }
+
+    /**
+     * Obtener valor del estado de la petición.
+     *
+     * Prioriza los datos validados; si la acción todavía no normalizó el
+     * request, lee directamente el valor crudo (sin volver a setearlo).
+     */
+    public function get(string $key, mixed $default = null): mixed
+    {
+        if (array_key_exists($key, $this->input)) {
+            return $this->input[$key];
+        }
+
+        return array_key_exists($key, $this->request) ? $this->request[$key] : $default;
+    }
+
+    /**
+     * Verifica si existe una clave en el request o en los datos validados.
+     */
+    public function has(string $key): bool
+    {
+        return array_key_exists($key, $this->input) || array_key_exists($key, $this->request);
+    }
+
+    /**
+     * Todos los datos disponibles (crudos + normalizados; estos últimos prevalecen).
+     */
+    public function getAll(): array
+    {
+        return array_merge($this->request, $this->input);
+    }
+
+    /**
+     * Solo los datos ya validados.
      */
     public function getInput(): array
     {
@@ -44,7 +135,7 @@ abstract class BaseController
     }
 
     /**
-     * Reemplazar todos los datos hidratados (setter)
+     * Fija los datos validados de una sola vez.
      */
     public function setInput(array $input): self
     {
@@ -53,16 +144,8 @@ abstract class BaseController
     }
 
     /**
-     * Obtener valor del input hidratado
-     */
-    public function get(string $key, mixed $default = null): mixed
-    {
-        $input = $this->getInput();
-        return array_key_exists($key, $input) ? $input[$key] : $default;
-    }
-
-    /**
-     * Asignar valor al input (setter)
+     * Asignar un valor calculado (no perteneciente al request).
+     * Los campos del request ya deben estar fijados por normalizar().
      */
     public function set(string $key, mixed $value): self
     {
@@ -72,23 +155,7 @@ abstract class BaseController
     }
 
     /**
-     * Verifica si existe una clave en input
-     */
-    public function has(string $key): bool
-    {
-        return array_key_exists($key, $this->getInput());
-    }
-
-    /**
-     * Obtener todos los datos hidratados
-     */
-    public function getAll(): array
-    {
-        return $this->getInput();
-    }
-
-    /**
-     * Limpiar input
+     * Limpiar datos validados (el request crudo se mantiene intacto).
      */
     public function clearInput(): self
     {
@@ -96,7 +163,83 @@ abstract class BaseController
     }
 
     /**
-     * Agregar error de validación
+     * Valida un esquema contra el request y fija el resultado normalizado
+     * de una sola vez. Todos los controladores deben usar este método en
+     * lugar de validarCampos() + set() repetidos.
+     *
+     * @param array<string,array<string,mixed>> $reglas
+     * @return array<string,mixed>
+     * @throws ValidationException
+     */
+    protected function normalizar(array $reglas, ?array $origen = null): array
+    {
+        $datos = $this->validarCampos($reglas, $origen ?? $this->request);
+        $this->setInput($datos);
+        return $datos;
+    }
+
+    /**
+     * Normaliza un único campo del request sin reasignar el resto del estado.
+     *
+     * @param array<string,mixed> $regla
+     */
+    protected function normalizarCampo(string $campo, mixed $valor, array $regla): mixed
+    {
+        $datos = $this->validarCampos([$campo => $regla], [$campo => $valor]);
+        $this->setInput(array_merge($this->getInput(), $datos));
+
+        return $datos[$campo];
+    }
+
+    /**
+     * Verifica el token CSRF leyéndolo del request (nunca lo re-asigna).
+     */
+    protected function csrfValido(): bool
+    {
+        $token = $this->get('csrf_token');
+        return \App\Core\Router::verifyCsrfToken(is_string($token) ? $token : null);
+    }
+
+    /**
+     * Guard común para acciones AJAX que solo aceptan POST con CSRF válido.
+     * Emite la misma respuesta que emitían los controladores por separado.
+     */
+    protected function requierePostSeguro(): bool
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->jsonFallo('El método de la solicitud no está permitido.');
+            return false;
+        }
+
+        if (!$this->csrfValido()) {
+            $this->jsonFallo('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.');
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Normaliza un campo ID con la regla estándar del sistema.
+     */
+    protected function idCampo(string $campo, string $label): int
+    {
+        return $this->normalizarCampo($campo, $this->get($campo), [
+            'label' => $label,
+            'type'  => 'id',
+        ]);
+    }
+
+    /**
+     * ID del usuario autenticado, con el mismo valor por defecto de siempre.
+     */
+    protected function usuarioId(): int
+    {
+        return (int)($_SESSION['user_id'] ?? 0);
+    }
+
+    /**
+     * Agregar error de validación.
      */
     public function addError(string $field, string $message): self
     {
@@ -233,19 +376,76 @@ abstract class BaseController
     }
 
     /**
-     * Valida un esquema de campos y devuelve los datos normalizados.
-     *
-     * Si algún campo no cumple su regla lanza ValidationException, que
-     * transporta el mapa [campo => mensaje] con TODOS los errores a la vez.
+     * Valida un esquema de campos contra el request crudo.
      *
      * @param array<string,array<string,mixed>> $reglas Esquema de validación.
-     * @param array<string,mixed>|null          $origen Datos a validar (por defecto $_POST).
+     * @param array<string,mixed>|null          $origen Datos a validar (por defecto el request).
      * @return array<string,mixed>
      * @throws \App\Core\ValidationException
      */
     protected function validarCampos(array $reglas, ?array $origen = null): array
     {
-        return Validator::validar($origen ?? $_POST, $reglas);
+        return Validator::validar($origen ?? $this->request, $reglas);
+    }
+
+    /**
+     * Respuestas JSON con la forma exacta que ya consume el frontend.
+     * No terminan la ejecución: los controladores deciden cuándo retornar.
+     */
+    protected function jsonSimple(bool $success, mixed $data = null, string $error = ''): void
+    {
+        header('Content-Type: application/json');
+        $result = ['success' => $success];
+        if ($data !== null) {
+            $result['data'] = $data;
+        }
+        if ($error !== '') {
+            $result['error'] = $error;
+        }
+        echo json_encode($result);
+    }
+
+    protected function jsonDatos(mixed $data): void
+    {
+        header('Content-Type: application/json');
+        echo json_encode(['success' => true, 'data' => $data]);
+    }
+
+    protected function jsonFallo(string $error): void
+    {
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'error' => $error]);
+    }
+
+    protected function jsonFallos(string $error, array $fieldErrors): void
+    {
+        header('Content-Type: application/json');
+        echo json_encode([
+            'success'     => false,
+            'error'       => $error,
+            'fieldErrors' => $fieldErrors,
+        ]);
+    }
+
+    /**
+     * Respuesta de una operación con mensaje de éxito/error y datos opcionales.
+     */
+    protected function jsonOperacion(
+        bool $ok,
+        string $mensajeExito,
+        string $mensajeError,
+        mixed $data = null
+    ): void {
+        header('Content-Type: application/json');
+        if ($ok) {
+            $result = ['success' => true, 'message' => $mensajeExito];
+            if ($data !== null) {
+                $result['data'] = $data;
+            }
+        } else {
+            $result = ['success' => false, 'error' => $mensajeError];
+        }
+        echo json_encode($result);
     }
 
     /**
@@ -266,80 +466,45 @@ abstract class BaseController
     }
 
     /**
-     * Hidratar desde POST (usando Validator para seguridad)
+     * Normaliza un valor según su tipo.
      */
-    public function hydrateFromPost(array $fields): self
+    private function normalizarValor(mixed $value, string $key, string $type): mixed
     {
-        foreach ($fields as $key => $type) {
-            $value = $_POST[$key] ?? null;
-
-            switch ($type) {
-                case 'int':
-                case 'integer':
-                    $this->set($key, Validator::entero($value, $key, ['required' => false]));
-                    break;
-                case 'float':
-                case 'decimal':
-                case 'numeric':
-                    $this->set($key, Validator::decimal($value, $key, ['required' => false]));
-                    break;
-                case 'bool':
-                case 'boolean':
-                    $this->set($key, Validator::bool($value, $key, false));
-                    break;
-                case 'date':
-                case 'fecha':
-                    $this->set($key, Validator::fecha($value, $key, ['required' => false]));
-                    break;
-                case 'email':
-                    $this->set($key, Validator::email($value, $key, false));
-                    break;
-                case 'string':
-                case 'texto':
-                default:
-                    $this->set($key, Validator::texto($value ?? '', $key, ['required' => false]));
-                    break;
-            }
-        }
-        return $this;
+        return match ($type) {
+            'int', 'integer'                       => Validator::entero($value, $key, ['required' => false]),
+            'float', 'decimal', 'numeric'          => Validator::decimal($value, $key, ['required' => false]),
+            'bool', 'boolean'                      => Validator::bool($value, $key, false),
+            'date', 'fecha'                        => Validator::fecha($value, $key, ['required' => false]),
+            'email'                                => Validator::email($value, $key, false),
+            default                                => Validator::texto($value ?? '', $key, ['required' => false]),
+        };
     }
 
     /**
-     * Hidratar desde GET
+     * Hidratar desde POST (usando Validator para seguridad).
+     * Todos los campos se fijan en una sola asignación.
+     */
+    public function hydrateFromPost(array $fields): self
+    {
+        $datos = [];
+        foreach ($fields as $key => $type) {
+            $datos[$key] = $this->normalizarValor($_POST[$key] ?? null, (string)$key, (string)$type);
+        }
+
+        return $this->setInput(array_merge($this->getInput(), $datos));
+    }
+
+    /**
+     * Hidratar desde GET.
+     * Todos los campos se fijan en una sola asignación.
      */
     public function hydrateFromGet(array $fields): self
     {
+        $datos = [];
         foreach ($fields as $key => $type) {
-            $value = $_GET[$key] ?? null;
-
-            switch ($type) {
-                case 'int':
-                case 'integer':
-                    $this->set($key, Validator::entero($value, $key, ['required' => false]));
-                    break;
-                case 'float':
-                case 'decimal':
-                case 'numeric':
-                    $this->set($key, Validator::decimal($value, $key, ['required' => false]));
-                    break;
-                case 'bool':
-                case 'boolean':
-                    $this->set($key, Validator::bool($value, $key, false));
-                    break;
-                case 'date':
-                case 'fecha':
-                    $this->set($key, Validator::fecha($value, $key, ['required' => false]));
-                    break;
-                case 'email':
-                    $this->set($key, Validator::email($value, $key, false));
-                    break;
-                case 'string':
-                case 'texto':
-                default:
-                    $this->set($key, Validator::texto($value ?? '', $key, ['required' => false]));
-                    break;
-            }
+            $datos[$key] = $this->normalizarValor($_GET[$key] ?? null, (string)$key, (string)$type);
         }
-        return $this;
+
+        return $this->setInput(array_merge($this->getInput(), $datos));
     }
 }

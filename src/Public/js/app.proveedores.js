@@ -36,7 +36,7 @@ $(function () {
             tbody.empty();
 
             if (!r.data || r.data.length === 0) {
-                tbody.html('<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);"><i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">request_quote</i>No hay solicitudes registradas</td></tr>');
+                tbody.html(EIS.filaVacia(6, 'request_quote', 'No hay solicitudes registradas'));
                 $('.result-count').text('0 resultados');
                 return;
             }
@@ -99,7 +99,7 @@ $(function () {
     //            dentro del modal de orden (sección de líneas).
     // ================================================================
     function cargarLineas(id) {
-        $('#tabla-lineas tbody').html('<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Cargando...</td></tr>');
+        $('#tabla-lineas tbody').html(EIS.filaVacia(5, '', 'Cargando...', true));
         $('#linea-orden-id').val(id);
 
         EIS.ajax.get(API + 'lineas', {
@@ -112,7 +112,7 @@ $(function () {
 
             var lineas = r.data.lineas || [];
             if (lineas.length === 0) {
-                tbody.html('<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Sin productos agregados</td></tr>');
+                tbody.html(EIS.filaVacia(5, '', 'Sin productos agregados', true));
                 $('#detalle-total').text('$0.00');
                 return;
             }
@@ -137,8 +137,8 @@ $(function () {
             },
             onError: function (r, xhr) {
                 $('#tabla-lineas tbody').html(xhr
-                    ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No se pudo conectar con el servidor. Intenta de nuevo.</td></tr>'
-                    : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No se pudieron cargar los detalles. Intenta de nuevo.</td></tr>');
+                    ? EIS.filaVacia(5, '', EIS.ERROR_CONEXION, true)
+                    : EIS.filaVacia(5, '', 'No se pudieron cargar los detalles. Intenta de nuevo.', true));
             }
         });
     }
@@ -199,7 +199,7 @@ $(function () {
 
                 cargarLineas(id);
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     }
 
@@ -229,7 +229,7 @@ $(function () {
                     refrescarTabla();
                     refrescarKPI();
                 },
-                errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+                errorMessage: EIS.ERROR_CONEXION
             });
         }
     });
@@ -265,7 +265,7 @@ $(function () {
                     refrescarKPI();
                 }
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -306,7 +306,7 @@ $(function () {
                 EIS.formSelect('#linea-producto');
                 cargarLineas(parseInt(orden_id));
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -319,7 +319,7 @@ $(function () {
                     var orden_id = $('#linea-orden-id').val();
                     if (orden_id) cargarLineas(parseInt(orden_id));
                 },
-                errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+                errorMessage: EIS.ERROR_CONEXION
             });
         }
     });

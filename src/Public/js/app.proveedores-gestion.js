@@ -33,7 +33,7 @@ $(function () {
             tbody.empty();
 
             if (!r.data || r.data.length === 0) {
-                tbody.html('<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted);"><i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">store</i>No hay proveedores registrados</td></tr>');
+                tbody.html(EIS.filaVacia(5, 'store', 'No hay proveedores registrados'));
                 EIS.datatableRefresh('#tabla-proveedores');
                 return;
             }
@@ -114,7 +114,7 @@ $(function () {
                 M.updateTextFields();
                 $('#modal-proveedor').modal('open');
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -128,7 +128,7 @@ $(function () {
         // servidor vuelve a validar por seguridad y devuelve "fieldErrors".
 
         var id = $('#proveedor-id').val();
-        var accion = id ? 'actualizar' : 'crear';
+        var accion = EIS.accionGuardar(id);
         EIS.ajax.form(API + accion, $form, {
             successToast: true,
             onSuccess: function () {
@@ -136,7 +136,7 @@ $(function () {
                 refrescarKPI();
                 refrescarTabla();
             },
-            errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+            errorMessage: EIS.ERROR_CONEXION
         });
     });
 
@@ -151,7 +151,7 @@ $(function () {
                     refrescarKPI();
                     refrescarTabla();
                 },
-                errorMessage: 'No se pudo conectar con el servidor. Intenta de nuevo.'
+                errorMessage: EIS.ERROR_CONEXION
             });
         }
     });

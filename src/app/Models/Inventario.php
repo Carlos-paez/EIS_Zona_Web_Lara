@@ -319,6 +319,32 @@ class Inventario extends Model
         return $fila['total'] ? (float)$fila['total'] : 0.0;
     }
 
+    /**
+     * Resumen de inventario en una sola consulta, con los mismos tipos que
+     * devolvían los métodos separados.
+     *
+     * @return array{total:int,critico:int,bajo:int,valor:float}
+     */
+    public function resumen(): array
+    {
+        $stmt = $this->getDb()->query("
+            SELECT COUNT(*) AS total,
+                   SUM(CASE WHEN stock <= 0 THEN 1 ELSE 0 END) AS critico,
+                   SUM(CASE WHEN stock > 0 AND stock <= stock_minimo THEN 1 ELSE 0 END) AS bajo,
+                   SUM(stock * precio_venta) AS valor
+            FROM productos
+            WHERE activo = 1
+        ");
+        $fila = $stmt->fetch();
+
+        return [
+            'total'   => (int)($fila['total'] ?? 0),
+            'critico' => (int)($fila['critico'] ?? 0),
+            'bajo'    => (int)($fila['bajo'] ?? 0),
+            'valor'   => (float)($fila['valor'] ?? 0),
+        ];
+    }
+
     public function obtenerCategorias(): array
     {
         $stmt = $this->getDb()->query("SELECT id, nombre_categoria AS nombre FROM categoria WHERE activo = 1 ORDER BY nombre_categoria");

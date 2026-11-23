@@ -2,31 +2,15 @@
 
 namespace App\Controllers;
 
+use App\Core\Reglas;
 use App\Core\Logger;
-use App\Core\Router;
 use App\Core\ValidationException;
 use App\Core\Validator;
 use App\Models\Inventario;
 
 class InventarioController extends BaseController
 {
-    private Inventario $model;
-
-    public function __construct()
-    {
-        $this->setModel(new Inventario());
-    }
-
-    public function getModel(): Inventario
-    {
-        return $this->model;
-    }
-
-    public function setModel(Inventario $model): self
-    {
-        $this->model = $model;
-        return $this;
-    }
+    protected const MODELO = Inventario::class;
 
     /**
      * @return array<string,mixed>
@@ -50,8 +34,6 @@ class InventarioController extends BaseController
     {
         header('Content-Type: application/json');
 
-        $this->cargarRequest();
-
         $action = $this->get('action', '');
 
         try {
@@ -59,14 +41,14 @@ class InventarioController extends BaseController
                 'listar'              => $this->setListar(),
                 'kpis'                => $this->setKpis(),
                 'categorias'          => $this->setCategorias(),
-                'detalle'             => $this->setDetalle($this->get('id')),
-                'buscar'              => $this->setBuscar($this->get('termino', '')),
-                'crear'               => $this->setCrear($this->getAll()),
-                'actualizar'          => $this->setActualizar($this->getAll()),
-                'eliminar'            => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
-                'crearCategoria'      => $this->setCrearCategoria($this->getAll()),
-                'actualizarCategoria' => $this->setActualizarCategoria($this->getAll()),
-                'eliminarCategoria'   => $this->setEliminarCategoria($this->get('id'), $this->get('csrf_token')),
+                'detalle'             => $this->setDetalle(),
+                'buscar'              => $this->setBuscar(),
+                'crear'               => $this->setCrear(),
+                'actualizar'          => $this->setActualizar(),
+                'eliminar'            => $this->setEliminar(),
+                'crearCategoria'      => $this->setCrearCategoria(),
+                'actualizarCategoria' => $this->setActualizarCategoria(),
+                'eliminarCategoria'   => $this->setEliminarCategoria(),
                 default               => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (ValidationException $e) {
@@ -90,11 +72,13 @@ class InventarioController extends BaseController
 
     private function setKpis(): void
     {
+        $resumen = $this->getModel()->resumen();
+
         $this->setResult([
-            'total'   => $this->getModel()->totalProductos(),
-            'critico' => $this->getModel()->stockCritico(),
-            'bajo'    => $this->getModel()->stockBajo(),
-            'valor'   => $this->getModel()->valorTotalInventario(),
+            'total'   => $resumen['total'],
+            'critico' => $resumen['critico'],
+            'bajo'    => $resumen['bajo'],
+            'valor'   => $resumen['valor'],
         ]);
         $this->jsonSuccess($this->getResult());
     }
@@ -105,10 +89,9 @@ class InventarioController extends BaseController
         $this->jsonSuccess($categorias);
     }
 
-    private function setDetalle(mixed $id): void
+    private function setDetalle(): void
     {
-        $id = Validator::entero($id, 'id', ['required' => false]);
-        $this->set('id', $id);
+        $id = $this->normalizarCampo('id', $this->get('id'), ['label' => 'id', 'type' => 'entero', 'required' => false]);
         if (!$id) {
             $this->jsonError('El identificador no es válido.', null, 400);
             return;
@@ -121,10 +104,9 @@ class InventarioController extends BaseController
         }
     }
 
-    private function setBuscar(mixed $termino): void
+    private function setBuscar(): void
     {
-        $termino = Validator::busqueda($termino ?? '', 'búsqueda');
-        $this->set('termino', $termino);
+        $termino = $this->normalizarCampo('termino', $this->get('termino', ''), ['label' => 'búsqueda', 'type' => 'busqueda']);
         if ($termino === '') {
             $productos = $this->getModel()->obtenerProductos();
         } else {
@@ -133,23 +115,23 @@ class InventarioController extends BaseController
         $this->jsonSuccess($productos);
     }
 
-    private function setCrear(array $datosEntrada): void
+    private function setCrear(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
+        $datos = $this->normalizar([
             'codigo'       => ['label' => 'código', 'type' => 'texto', 'required' => true, 'max' => 50, 'pattern' => Validator::patron('aplicacion.codigo_producto'), 'patternMessage' => 'El código del producto contiene caracteres no permitidos'],
             'nombre'       => ['label' => 'nombre', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100],
-            'descripcion'  => ['label' => 'descripción', 'type' => 'texto', 'required' => false, 'max' => 1000, 'pattern' => Validator::patron('aplicacion.descripcion'), 'patternMessage' => 'La descripción contiene caracteres no permitidos'],
-            'categoria_id' => ['label' => 'categoría', 'type' => 'id'],
+            'descripcion'  => Reglas::descripcion(1000),
+            'categoria_id' => Reglas::id('categoría'),
             'stock'        => ['label' => 'stock', 'type' => 'entero', 'required' => true, 'min' => 0, 'max' => Validator::MAX_CANTIDAD],
             'stock_minimo' => ['label' => 'stock mínimo', 'type' => 'entero', 'required' => true, 'min' => 1],
             'costo_compra' => ['label' => 'costo de compra', 'type' => 'decimal', 'required' => false, 'min' => 0],
             'precio_venta' => ['label' => 'precio de venta', 'type' => 'decimal', 'required' => true, 'min' => 0.01],
-        ], $datosEntrada);
+        ]);
 
         $codigo       = $datos['codigo'];
         $nombre       = $datos['nombre'];
@@ -159,15 +141,6 @@ class InventarioController extends BaseController
         $stock_minimo = $datos['stock_minimo'];
         $costo_compra = $datos['costo_compra'];
         $precio_venta = $datos['precio_venta'];
-
-        $this->set('codigo', $codigo)
-            ->set('nombre', $nombre)
-            ->set('descripcion', $descripcion)
-            ->set('categoria_id', $categoria_id)
-            ->set('stock', $stock)
-            ->set('stock_minimo', $stock_minimo)
-            ->set('costo_compra', $costo_compra)
-            ->set('precio_venta', $precio_venta);
 
         if ($costo_compra > 0 && $precio_venta < $costo_compra) {
             $this->jsonError('El precio de venta no puede ser menor al costo de compra.', null, 400);
@@ -187,24 +160,24 @@ class InventarioController extends BaseController
         }
     }
 
-    private function setActualizar(array $datosEntrada): void
+    private function setActualizar(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
-            'id'           => ['label' => 'ID del producto', 'type' => 'id'],
+        $datos = $this->normalizar([
+            'id'           => Reglas::id('ID del producto'),
             'codigo'       => ['label' => 'código', 'type' => 'texto', 'required' => true, 'max' => 50, 'pattern' => Validator::patron('aplicacion.codigo_producto'), 'patternMessage' => 'El código del producto contiene caracteres no permitidos'],
             'nombre'       => ['label' => 'nombre', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100],
-            'descripcion'  => ['label' => 'descripción', 'type' => 'texto', 'required' => false, 'max' => 1000, 'pattern' => Validator::patron('aplicacion.descripcion'), 'patternMessage' => 'La descripción contiene caracteres no permitidos'],
-            'categoria_id' => ['label' => 'categoría', 'type' => 'id'],
+            'descripcion'  => Reglas::descripcion(1000),
+            'categoria_id' => Reglas::id('categoría'),
             'stock'        => ['label' => 'stock', 'type' => 'entero', 'required' => true, 'min' => 0],
             'stock_minimo' => ['label' => 'stock mínimo', 'type' => 'entero', 'required' => true, 'min' => 1],
             'costo_compra' => ['label' => 'costo de compra', 'type' => 'decimal', 'required' => false, 'min' => 0],
             'precio_venta' => ['label' => 'precio de venta', 'type' => 'decimal', 'required' => true, 'min' => 0.01],
-        ], $datosEntrada);
+        ]);
 
         $id           = $datos['id'];
         $codigo       = $datos['codigo'];
@@ -215,16 +188,6 @@ class InventarioController extends BaseController
         $stock_minimo = $datos['stock_minimo'];
         $costo_compra = $datos['costo_compra'];
         $precio_venta = $datos['precio_venta'];
-
-        $this->set('id', $id)
-            ->set('codigo', $codigo)
-            ->set('nombre', $nombre)
-            ->set('descripcion', $descripcion)
-            ->set('categoria_id', $categoria_id)
-            ->set('stock', $stock)
-            ->set('stock_minimo', $stock_minimo)
-            ->set('costo_compra', $costo_compra)
-            ->set('precio_venta', $precio_venta);
 
         if ($costo_compra > 0 && $precio_venta < $costo_compra) {
             $this->jsonError('El precio de venta no puede ser menor al costo de compra.', null, 400);
@@ -244,15 +207,14 @@ class InventarioController extends BaseController
         }
     }
 
-    private function setEliminar(mixed $id, mixed $csrfToken): void
+    private function setEliminar(): void
     {
-        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($id, 'ID del producto');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID del producto');
         $resultado = $this->getModel()->eliminarProducto($id);
         if ($resultado) {
             $this->jsonSuccess(null, 'Producto eliminado exitosamente');
@@ -261,19 +223,18 @@ class InventarioController extends BaseController
         }
     }
 
-    private function setCrearCategoria(array $datosEntrada): void
+    private function setCrearCategoria(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
+        $datos = $this->normalizar([
             'nombre' => ['label' => 'nombre de categoría', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100],
-        ], $datosEntrada);
+        ]);
 
         $nombre = $datos['nombre'];
-        $this->set('nombre', $nombre);
         $resultado = $this->getModel()->crearCategoria($nombre);
         if ($resultado) {
             $this->jsonSuccess(null, 'Categoría creada exitosamente');
@@ -282,21 +243,20 @@ class InventarioController extends BaseController
         }
     }
 
-    private function setActualizarCategoria(array $datosEntrada): void
+    private function setActualizarCategoria(): void
     {
-        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $datos = $this->validarCampos([
-            'id'     => ['label' => 'ID de la categoría', 'type' => 'id'],
+        $datos = $this->normalizar([
+            'id'     => Reglas::id('ID de la categoría'),
             'nombre' => ['label' => 'nombre de categoría', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100],
-        ], $datosEntrada);
+        ]);
 
         $id     = $datos['id'];
         $nombre = $datos['nombre'];
-        $this->set('id', $id)->set('nombre', $nombre);
         $resultado = $this->getModel()->actualizarCategoria($id, $nombre);
         if ($resultado) {
             $this->jsonSuccess(null, 'Categoría actualizada exitosamente');
@@ -305,15 +265,14 @@ class InventarioController extends BaseController
         }
     }
 
-    private function setEliminarCategoria(mixed $id, mixed $csrfToken): void
+    private function setEliminarCategoria(): void
     {
-        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
+        if (!$this->csrfValido()) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($id, 'ID de la categoría');
-        $this->set('id', $id);
+        $id = $this->idCampo('id', 'ID de la categoría');
         $resultado = $this->getModel()->eliminarCategoria($id);
         if ($resultado) {
             $this->jsonSuccess(null, 'Categoría eliminada exitosamente');

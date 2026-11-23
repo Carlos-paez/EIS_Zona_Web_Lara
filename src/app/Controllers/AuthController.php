@@ -5,29 +5,13 @@ namespace App\Controllers;
 use App\Core\Logger;
 use App\Core\LoginThrottle;
 use App\Core\Permisos;
-use App\Core\Router;
 use App\Core\Validator;
 use App\Models\Usuario;
 
 class AuthController extends BaseController
 {
-    /** Se crea solo cuando se va a autenticar (renderizar el login no exige BD). */
-    private ?Usuario $model = null;
-
-    public function getModel(): Usuario
-    {
-        if ($this->model === null) {
-            $this->setModel(new Usuario());
-        }
-
-        return $this->model;
-    }
-
-    public function setModel(Usuario $model): self
-    {
-        $this->model = $model;
-        return $this;
-    }
+    /** El modelo se crea solo cuando se va a autenticar (la vista login no exige BD). */
+    protected const MODELO = Usuario::class;
 
     /**
      * Prepara los datos de la vista de login. El controlador es el único que
@@ -37,8 +21,6 @@ class AuthController extends BaseController
      */
     public function index(): array
     {
-        $this->cargarRequest();
-
         $error = $this->get('error');
 
         return [
@@ -49,13 +31,11 @@ class AuthController extends BaseController
 
     public function login(): void
     {
-        $this->cargarRequest();
-
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->redirigirLogin();
         }
 
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!$this->csrfValido()) {
             $this->redirigirLogin('1');
         }
 
@@ -69,9 +49,6 @@ class AuthController extends BaseController
             $this->redirigirLogin('bloqueado');
         }
 
-        $this->set('username', $username)
-            ->set('password', $password);
-
         // Campos vacíos: se distingue del error de credenciales para poder
         // mostrar en el formulario el mensaje de "completa todos los campos".
         if ($username === '' || $password === '') {
@@ -80,11 +57,13 @@ class AuthController extends BaseController
 
         try {
             $username = Validator::username($username, 'usuario');
-            $this->set('username', $username);
         } catch (\InvalidArgumentException) {
             $throttle->registrarFallo();
             $this->redirigirLogin('1');
         }
+
+        // Credenciales normalizadas fijadas una sola vez.
+        $this->setInput(['username' => $username, 'password' => $password]);
 
         $usuario = null;
         try {

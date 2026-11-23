@@ -363,8 +363,8 @@ class Router
      * Renderiza una vista dentro del layout principal.
      *
      * El layout recibe el contexto de autorización para poder filtrar el
-     * menú lateral ($permisosUsuario, $puede y $paginasPermitidas) y los
-     * datos que el controlador ya obtuvo del modelo ($datos).
+     * menú lateral ($puede) y los datos que el controlador ya obtuvo del
+     * modelo ($datos).
      *
      * @param string              $contentView Ruta absoluta de la vista a inyectar.
      * @param string              $pageTitle   Título de la pestaña.
@@ -373,13 +373,11 @@ class Router
      */
     private function renderLayout(string $contentView, string $pageTitle, string $headerExtra = '', array $datos = []): void
     {
-        $pagina            = $this->getPagina();
-        $permisosUsuario   = Permisos::permisosDeSesion();
-        $paginasPermitidas = Permisos::paginasPermitidas();
-        $puede             = static fn(string $permiso): bool => Permisos::puede($permiso);
-        $csrfToken         = (string)($_SESSION['csrf_token'] ?? '');
-        $userId            = (int)($_SESSION['user_id'] ?? 0);
-        $nombreUsuario     = (string)($_SESSION['nombre'] ?? 'Usuario');
+        $pagina        = $this->getPagina();
+        $puede         = static fn(string $permiso): bool => Permisos::puede($permiso);
+        $csrfToken     = (string)($_SESSION['csrf_token'] ?? '');
+        $userId        = (int)($_SESSION['user_id'] ?? 0);
+        $nombreUsuario = (string)($_SESSION['nombre'] ?? 'Usuario');
 
         extract($datos, EXTR_SKIP);
 

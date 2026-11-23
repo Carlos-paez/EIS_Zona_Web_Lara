@@ -13,23 +13,7 @@ use App\Models\Dashboard;
  */
 class DashboardController extends BaseController
 {
-    private Dashboard $model;
-
-    public function __construct()
-    {
-        $this->setModel(new Dashboard());
-    }
-
-    public function getModel(): Dashboard
-    {
-        return $this->model;
-    }
-
-    public function setModel(Dashboard $model): self
-    {
-        $this->model = $model;
-        return $this;
-    }
+    protected const MODELO = Dashboard::class;
 
     /**
      * Todas las métricas del panel se obtienen aquí a través del modelo y se
@@ -55,8 +39,6 @@ class DashboardController extends BaseController
     public function handle(): void
     {
         header('Content-Type: application/json');
-
-        $this->cargarRequest();
 
         $action = $this->get('action', '');
 
