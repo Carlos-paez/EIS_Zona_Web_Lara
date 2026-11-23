@@ -38,18 +38,18 @@ class ProveedorController extends BaseController
 
         try {
             match ($action) {
-                'listar'         => $this->listar(),
-                'kpis'           => $this->kpis(),
-                'detalle'        => $this->detalle(),
-                'productos'      => $this->productos(),
-                'statuses'       => $this->statuses(),
-                'crear'          => $this->crear(),
-                'actualizar'     => $this->actualizar(),
-                'eliminar'       => $this->eliminar(),
-                'lineas'         => $this->lineas(),
-                'agregarLinea'   => $this->agregarLinea(),
-                'eliminarLinea'  => $this->eliminarLinea(),
-                'siguienteNumero'=> $this->siguienteNumero(),
+                'listar'         => $this->setListar(),
+                'kpis'           => $this->setKpis(),
+                'detalle'        => $this->setDetalle($this->get('id')),
+                'productos'      => $this->setProductos(),
+                'statuses'       => $this->setStatuses(),
+                'crear'          => $this->setCrear($this->getAll()),
+                'actualizar'     => $this->setActualizar($this->getAll()),
+                'eliminar'       => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
+                'lineas'         => $this->setLineas($this->get('orden_id')),
+                'agregarLinea'   => $this->setAgregarLinea($this->getAll()),
+                'eliminarLinea'  => $this->setEliminarLinea($this->get('id'), $this->get('csrf_token')),
+                'siguienteNumero'=> $this->setSiguienteNumero(),
                 default          => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (ValidationException $e) {
@@ -65,7 +65,7 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function listar(): void
+    private function setListar(): void
     {
         $ordenes = $this->getModel()->obtenerOrdenes();
         $this->jsonSuccess($ordenes);
@@ -101,7 +101,7 @@ class ProveedorController extends BaseController
         ];
     }
 
-    private function kpis(): void
+    private function setKpis(): void
     {
         $this->setResult($this->calcularKpis());
         $this->jsonSuccess($this->getResult());
@@ -127,9 +127,9 @@ class ProveedorController extends BaseController
         ];
     }
 
-    private function detalle(): void
+    private function setDetalle(mixed $id): void
     {
-        $id = Validator::id($this->get('id'), 'ID de la solicitud');
+        $id = Validator::id($id, 'ID de la solicitud');
         $this->set('id', $id);
         $orden = $this->getModel()->obtenerOrdenPorId($id);
         if ($orden) {
@@ -139,21 +139,21 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function productos(): void
+    private function setProductos(): void
     {
         $productos = $this->getModel()->obtenerProductos();
         $this->jsonSuccess($productos);
     }
 
-    private function statuses(): void
+    private function setStatuses(): void
     {
         $statuses = $this->getModel()->obtenerStatuses();
         $this->jsonSuccess($statuses);
     }
 
-    private function crear(): void
+    private function setCrear(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
@@ -163,7 +163,7 @@ class ProveedorController extends BaseController
             'fecha'        => ['label' => 'fecha', 'type' => 'fecha', 'required' => true],
             'fk_proveedor' => ['label' => 'proveedor', 'type' => 'id'],
             'fk_status'    => ['label' => 'estado', 'type' => 'id'],
-        ]);
+        ], $datosEntrada);
 
         $numero       = $datos['numero'];
         $fecha        = $datos['fecha'];
@@ -192,9 +192,9 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function actualizar(): void
+    private function setActualizar(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
@@ -205,7 +205,7 @@ class ProveedorController extends BaseController
             'fecha'        => ['label' => 'fecha', 'type' => 'fecha', 'required' => true],
             'fk_proveedor' => ['label' => 'proveedor', 'type' => 'id'],
             'fk_status'    => ['label' => 'estado', 'type' => 'id'],
-        ]);
+        ], $datosEntrada);
 
         $id           = $datos['id'];
         $numero       = $datos['numero'];
@@ -236,14 +236,15 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function eliminar(): void
+    private function setEliminar(mixed $id, mixed $csrfToken): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($this->get('id'), 'ID de la solicitud');
+        $id = Validator::id($id, 'ID de la solicitud');
+        $this->set('id', $id);
         $resultado = $this->getModel()->eliminarOrden($id);
         if ($resultado) {
             $this->jsonSuccess(null, 'Solicitud eliminada exitosamente');
@@ -252,17 +253,18 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function lineas(): void
+    private function setLineas(mixed $ordenId): void
     {
-        $orden_id = Validator::id($this->get('orden_id'), 'ID de la solicitud');
+        $orden_id = Validator::id($ordenId, 'ID de la solicitud');
+        $this->set('orden_id', $orden_id);
         $lineas = $this->getModel()->obtenerLineas($orden_id);
         $orden = $this->getModel()->obtenerOrdenPorId($orden_id);
         echo json_encode(['success' => true, 'data' => ['lineas' => $lineas, 'orden' => $orden]]);
     }
 
-    private function agregarLinea(): void
+    private function setAgregarLinea(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
@@ -272,7 +274,7 @@ class ProveedorController extends BaseController
             'producto_id' => ['label' => 'producto', 'type' => 'id'],
             'cantidad'    => ['label' => 'cantidad', 'type' => 'entero', 'required' => true, 'min' => 1, 'max' => 99999],
             'precio'      => ['label' => 'precio', 'type' => 'decimal', 'required' => true, 'min' => 0.01],
-        ]);
+        ], $datosEntrada);
 
         $orden_id    = $datos['orden_id'];
         $producto_id = $datos['producto_id'];
@@ -292,14 +294,14 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function eliminarLinea(): void
+    private function setEliminarLinea(mixed $id, mixed $csrfToken): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($this->get('id'), 'ID de la línea');
+        $id = Validator::id($id, 'ID de la línea');
         $this->set('id', $id);
         $resultado = $this->getModel()->eliminarLinea($id);
         if ($resultado) {
@@ -309,7 +311,7 @@ class ProveedorController extends BaseController
         }
     }
 
-    private function siguienteNumero(): void
+    private function setSiguienteNumero(): void
     {
         $numero = $this->getModel()->obtenerSiguienteNumeroOrden();
         $this->jsonSuccess(['numero' => $numero]);

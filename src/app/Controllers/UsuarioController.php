@@ -37,15 +37,15 @@ class UsuarioController extends BaseController
 
         try {
             match ($action) {
-                'listar'       => $this->listar(),
-                'detalle'      => $this->detalle(),
-                'kpis'         => $this->kpis(),
-                'roles'        => $this->roles(),
-                'crear'        => $this->crear(),
-                'actualizar'   => $this->actualizar(),
-                'estado'       => $this->estado(),
-                'eliminar'     => $this->eliminar(),
-                'password'     => $this->password(),
+                'listar'       => $this->setListar(),
+                'detalle'      => $this->setDetalle($this->get('id')),
+                'kpis'         => $this->setKpis(),
+                'roles'        => $this->setRoles(),
+                'crear'        => $this->setCrear($this->getAll()),
+                'actualizar'   => $this->setActualizar($this->getAll()),
+                'estado'       => $this->setEstado($this->getAll()),
+                'eliminar'     => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
+                'password'     => $this->setPassword($this->getAll()),
                 default        => $this->json(false, null, 'La acción solicitada no es válida.'),
             };
         } catch (ValidationException $e) {
@@ -68,15 +68,15 @@ class UsuarioController extends BaseController
         }
     }
 
-    private function listar(): void
+    private function setListar(): void
     {
         $usuarios = $this->getModel()->obtenerTodos();
         echo json_encode(['success' => true, 'data' => $usuarios]);
     }
 
-    private function detalle(): void
+    private function setDetalle(mixed $id): void
     {
-        $id = Validator::id($this->get('id'), 'ID del usuario');
+        $id = Validator::id($id, 'ID del usuario');
         $this->set('id', $id);
         $usuario = $this->getModel()->obtenerPorId($id);
         if ($usuario) {
@@ -115,7 +115,7 @@ class UsuarioController extends BaseController
         ];
     }
 
-    private function kpis(): void
+    private function setKpis(): void
     {
         echo json_encode(['success' => true, 'data' => $this->calcularKpis()]);
     }
@@ -135,14 +135,14 @@ class UsuarioController extends BaseController
         ];
     }
 
-    private function roles(): void
+    private function setRoles(): void
     {
         echo json_encode(['success' => true, 'data' => $this->getModel()->obtenerRolesAsignables()]);
     }
 
-    private function crear(): void
+    private function setCrear(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -154,7 +154,7 @@ class UsuarioController extends BaseController
             'email'     => ['label' => 'email', 'type' => 'email', 'required' => true],
             'password'  => ['label' => 'contraseña', 'type' => 'password', 'required' => true, 'min' => 8, 'complejidad' => true],
             'rol'       => ['label' => 'rol', 'type' => 'entero', 'required' => false, 'min' => 1],
-        ]);
+        ], $datosEntrada);
 
         $user_name = $datos['user_name'];
         $nombre    = $datos['nombre'];
@@ -182,9 +182,9 @@ class UsuarioController extends BaseController
         );
     }
 
-    private function actualizar(): void
+    private function setActualizar(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -197,7 +197,7 @@ class UsuarioController extends BaseController
             'rol'      => ['label' => 'rol', 'type' => 'entero', 'required' => false, 'min' => 1],
             'estatus'  => ['label' => 'estado', 'type' => 'enum', 'allowed' => ['0', '1'], 'required' => true],
             'password' => ['label' => 'contraseña', 'type' => 'password', 'required' => false, 'min' => 8, 'complejidad' => true],
-        ]);
+        ], $datosEntrada);
 
         $id       = $datos['id'];
         $nombre   = $datos['nombre'];
@@ -237,9 +237,9 @@ class UsuarioController extends BaseController
         );
     }
 
-    private function estado(): void
+    private function setEstado(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -247,7 +247,7 @@ class UsuarioController extends BaseController
         $datos = $this->validarCampos([
             'id'     => ['label' => 'ID del usuario', 'type' => 'id'],
             'activo' => ['label' => 'estado', 'type' => 'bool', 'required' => true],
-        ]);
+        ], $datosEntrada);
 
         $id     = $datos['id'];
         $activo = $datos['activo'];
@@ -266,9 +266,9 @@ class UsuarioController extends BaseController
         );
     }
 
-    private function password(): void
+    private function setPassword(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -276,7 +276,7 @@ class UsuarioController extends BaseController
         $datos = $this->validarCampos([
             'id'       => ['label' => 'ID del usuario', 'type' => 'id'],
             'password' => ['label' => 'contraseña', 'type' => 'password', 'required' => true, 'min' => 8, 'complejidad' => true],
-        ]);
+        ], $datosEntrada);
 
         $id       = $datos['id'];
         $password = $datos['password'];
@@ -291,14 +291,14 @@ class UsuarioController extends BaseController
         );
     }
 
-    private function eliminar(): void
+    private function setEliminar(mixed $id, mixed $csrfToken): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
 
-        $id = Validator::id($this->get('id'), 'ID del usuario');
+        $id = Validator::id($id, 'ID del usuario');
         $this->set('id', $id);
         if ($id === (int)($_SESSION['user_id'] ?? 0)) {
             echo json_encode(['success' => false, 'error' => 'No puedes eliminar tu propio usuario.']);

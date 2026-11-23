@@ -39,10 +39,10 @@ class VentaController extends BaseController
 
         try {
             match ($action) {
-                'productos'     => $this->productos(),
-                'clientes'      => $this->clientes(),
-                'buscarCliente' => $this->buscarCliente(),
-                'registrar'     => $this->registrar(),
+                'productos'     => $this->setProductos(),
+                'clientes'      => $this->setClientes(),
+                'buscarCliente' => $this->setBuscarCliente($this->get('cedula', '')),
+                'registrar'     => $this->setRegistrar($this->getAll()),
                 default         => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (ValidationException $e) {
@@ -58,21 +58,21 @@ class VentaController extends BaseController
         }
     }
 
-    private function productos(): void
+    private function setProductos(): void
     {
         $productos = $this->getModel()->listarProductos();
         $this->jsonSuccess($productos);
     }
 
-    private function clientes(): void
+    private function setClientes(): void
     {
         $clientes = (new Cliente())->obtenerClientes();
         $this->jsonSuccess($clientes);
     }
 
-    private function buscarCliente(): void
+    private function setBuscarCliente(mixed $cedula): void
     {
-        $cedula = Validator::texto($this->get('cedula', ''), 'cédula', ['required' => false, 'max' => 20]);
+        $cedula = Validator::texto($cedula ?? '', 'cédula', ['required' => false, 'max' => 20]);
         $this->set('cedula', $cedula);
         if ($cedula === '') {
             $this->jsonSuccess(null);
@@ -82,9 +82,9 @@ class VentaController extends BaseController
         $this->jsonSuccess($cliente ?: null);
     }
 
-    private function registrar(): void
+    private function setRegistrar(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
@@ -94,14 +94,14 @@ class VentaController extends BaseController
             'cedula'    => ['label' => 'cédula', 'type' => 'cedula'],
             'direccion' => ['label' => 'dirección', 'type' => 'texto', 'required' => false, 'max' => Validator::MAX_DIRECCION, 'pattern' => Validator::patron('aplicacion.direccion'), 'patternMessage' => 'La dirección contiene caracteres no permitidos'],
             'telefono'  => ['label' => 'teléfono', 'type' => 'telefono'],
-        ]);
+        ], $datosEntrada);
 
         $ciudadano = $datos['ciudadano'];
         $cedula    = $datos['cedula'];
         $direccion = $datos['direccion'];
         $telefono  = $datos['telefono'];
         try {
-            $items = Validator::itemsVenta($this->get('items', ''));
+            $items = Validator::itemsVenta($datosEntrada['items'] ?? '');
         } catch (\InvalidArgumentException $e) {
             throw new ValidationException(['items' => $e->getMessage()]);
         }

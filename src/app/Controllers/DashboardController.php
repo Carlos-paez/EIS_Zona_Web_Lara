@@ -62,7 +62,7 @@ class DashboardController extends BaseController
 
         try {
             match ($action) {
-                'kpis'   => $this->kpis(),
+                'kpis'   => $this->setKpis(),
                 default  => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (\Exception $e) {
@@ -71,7 +71,7 @@ class DashboardController extends BaseController
         }
     }
 
-    private function kpis(): void
+    private function setKpis(): void
     {
         $this->jsonSuccess($this->getModel()->kpis());
     }

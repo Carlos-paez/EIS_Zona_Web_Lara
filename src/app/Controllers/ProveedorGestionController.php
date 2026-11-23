@@ -48,12 +48,12 @@ class ProveedorGestionController extends BaseController
 
         try {
             match ($action) {
-                'listar'     => $this->listar(),
-                'detalle'    => $this->detalle(),
-                'crear'      => $this->crear(),
-                'actualizar' => $this->actualizar(),
-                'eliminar'   => $this->eliminar(),
-                'kpis'       => $this->kpis(),
+                'listar'     => $this->setListar(),
+                'detalle'    => $this->setDetalle($this->get('id')),
+                'crear'      => $this->setCrear($this->getAll()),
+                'actualizar' => $this->setActualizar($this->getAll()),
+                'eliminar'   => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
+                'kpis'       => $this->setKpis(),
                 default      => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (ValidationException $e) {
@@ -69,13 +69,13 @@ class ProveedorGestionController extends BaseController
         }
     }
 
-    private function listar(): void
+    private function setListar(): void
     {
         $proveedores = $this->getModel()->obtenerProveedores();
         $this->jsonSuccess($proveedores);
     }
 
-    private function kpis(): void
+    private function setKpis(): void
     {
         $this->setResult([
             'total' => $this->getModel()->totalProveedores(),
@@ -83,9 +83,9 @@ class ProveedorGestionController extends BaseController
         $this->jsonSuccess($this->getResult());
     }
 
-    private function detalle(): void
+    private function setDetalle(mixed $id): void
     {
-        $id = Validator::id($this->get('id'), 'ID del proveedor');
+        $id = Validator::id($id, 'ID del proveedor');
         $this->set('id', $id);
         $proveedor = $this->getModel()->obtenerProveedorPorId($id);
         if ($proveedor) {
@@ -95,9 +95,9 @@ class ProveedorGestionController extends BaseController
         }
     }
 
-    private function crear(): void
+    private function setCrear(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -107,7 +107,7 @@ class ProveedorGestionController extends BaseController
             'nombre'   => ['label' => 'nombre', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El nombre contiene caracteres no permitidos'],
             'email'    => ['label' => 'email', 'type' => 'email', 'required' => false],
             'telefono' => ['label' => 'teléfono', 'type' => 'telefono'],
-        ]);
+        ], $datosEntrada);
 
         $rif      = $datos['rif'];
         $nombre   = $datos['nombre'];
@@ -132,9 +132,9 @@ class ProveedorGestionController extends BaseController
         }
     }
 
-    private function actualizar(): void
+    private function setActualizar(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -145,7 +145,7 @@ class ProveedorGestionController extends BaseController
             'nombre'   => ['label' => 'nombre', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El nombre contiene caracteres no permitidos'],
             'email'    => ['label' => 'email', 'type' => 'email', 'required' => false],
             'telefono' => ['label' => 'teléfono', 'type' => 'telefono'],
-        ]);
+        ], $datosEntrada);
 
         $id       = $datos['id'];
         $rif      = $datos['rif'];
@@ -172,14 +172,14 @@ class ProveedorGestionController extends BaseController
         }
     }
 
-    private function eliminar(): void
+    private function setEliminar(mixed $id, mixed $csrfToken): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
 
-        $id = Validator::id($this->get('id'), 'ID del proveedor');
+        $id = Validator::id($id, 'ID del proveedor');
         $this->set('id', $id);
         $resultado = $this->getModel()->eliminarProveedor($id);
         if ($resultado) {

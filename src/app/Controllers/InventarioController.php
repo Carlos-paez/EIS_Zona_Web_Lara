@@ -56,17 +56,17 @@ class InventarioController extends BaseController
 
         try {
             match ($action) {
-                'listar'              => $this->listar(),
-                'kpis'                => $this->kpis(),
-                'categorias'          => $this->categorias(),
-                'detalle'             => $this->detalle(),
-                'buscar'              => $this->buscar(),
-                'crear'               => $this->crear(),
-                'actualizar'          => $this->actualizar(),
-                'eliminar'            => $this->eliminar(),
-                'crearCategoria'      => $this->crearCategoria(),
-                'actualizarCategoria' => $this->actualizarCategoria(),
-                'eliminarCategoria'   => $this->eliminarCategoria(),
+                'listar'              => $this->setListar(),
+                'kpis'                => $this->setKpis(),
+                'categorias'          => $this->setCategorias(),
+                'detalle'             => $this->setDetalle($this->get('id')),
+                'buscar'              => $this->setBuscar($this->get('termino', '')),
+                'crear'               => $this->setCrear($this->getAll()),
+                'actualizar'          => $this->setActualizar($this->getAll()),
+                'eliminar'            => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
+                'crearCategoria'      => $this->setCrearCategoria($this->getAll()),
+                'actualizarCategoria' => $this->setActualizarCategoria($this->getAll()),
+                'eliminarCategoria'   => $this->setEliminarCategoria($this->get('id'), $this->get('csrf_token')),
                 default               => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (ValidationException $e) {
@@ -82,13 +82,13 @@ class InventarioController extends BaseController
         }
     }
 
-    private function listar(): void
+    private function setListar(): void
     {
         $productos = $this->getModel()->obtenerProductos();
         $this->jsonSuccess($productos);
     }
 
-    private function kpis(): void
+    private function setKpis(): void
     {
         $this->setResult([
             'total'   => $this->getModel()->totalProductos(),
@@ -99,15 +99,15 @@ class InventarioController extends BaseController
         $this->jsonSuccess($this->getResult());
     }
 
-    private function categorias(): void
+    private function setCategorias(): void
     {
         $categorias = $this->getModel()->obtenerCategorias();
         $this->jsonSuccess($categorias);
     }
 
-    private function detalle(): void
+    private function setDetalle(mixed $id): void
     {
-        $id = Validator::entero($this->get('id'), 'id', ['required' => false]);
+        $id = Validator::entero($id, 'id', ['required' => false]);
         $this->set('id', $id);
         if (!$id) {
             $this->jsonError('El identificador no es válido.', null, 400);
@@ -121,9 +121,9 @@ class InventarioController extends BaseController
         }
     }
 
-    private function buscar(): void
+    private function setBuscar(mixed $termino): void
     {
-        $termino = Validator::busqueda($this->get('termino', ''), 'búsqueda');
+        $termino = Validator::busqueda($termino ?? '', 'búsqueda');
         $this->set('termino', $termino);
         if ($termino === '') {
             $productos = $this->getModel()->obtenerProductos();
@@ -133,9 +133,9 @@ class InventarioController extends BaseController
         $this->jsonSuccess($productos);
     }
 
-    private function crear(): void
+    private function setCrear(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
@@ -149,7 +149,7 @@ class InventarioController extends BaseController
             'stock_minimo' => ['label' => 'stock mínimo', 'type' => 'entero', 'required' => true, 'min' => 1],
             'costo_compra' => ['label' => 'costo de compra', 'type' => 'decimal', 'required' => false, 'min' => 0],
             'precio_venta' => ['label' => 'precio de venta', 'type' => 'decimal', 'required' => true, 'min' => 0.01],
-        ]);
+        ], $datosEntrada);
 
         $codigo       = $datos['codigo'];
         $nombre       = $datos['nombre'];
@@ -187,9 +187,9 @@ class InventarioController extends BaseController
         }
     }
 
-    private function actualizar(): void
+    private function setActualizar(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
@@ -204,7 +204,7 @@ class InventarioController extends BaseController
             'stock_minimo' => ['label' => 'stock mínimo', 'type' => 'entero', 'required' => true, 'min' => 1],
             'costo_compra' => ['label' => 'costo de compra', 'type' => 'decimal', 'required' => false, 'min' => 0],
             'precio_venta' => ['label' => 'precio de venta', 'type' => 'decimal', 'required' => true, 'min' => 0.01],
-        ]);
+        ], $datosEntrada);
 
         $id           = $datos['id'];
         $codigo       = $datos['codigo'];
@@ -244,14 +244,14 @@ class InventarioController extends BaseController
         }
     }
 
-    private function eliminar(): void
+    private function setEliminar(mixed $id, mixed $csrfToken): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($this->get('id'), 'ID del producto');
+        $id = Validator::id($id, 'ID del producto');
         $this->set('id', $id);
         $resultado = $this->getModel()->eliminarProducto($id);
         if ($resultado) {
@@ -261,16 +261,16 @@ class InventarioController extends BaseController
         }
     }
 
-    private function crearCategoria(): void
+    private function setCrearCategoria(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
         $datos = $this->validarCampos([
             'nombre' => ['label' => 'nombre de categoría', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100],
-        ]);
+        ], $datosEntrada);
 
         $nombre = $datos['nombre'];
         $this->set('nombre', $nombre);
@@ -282,9 +282,9 @@ class InventarioController extends BaseController
         }
     }
 
-    private function actualizarCategoria(): void
+    private function setActualizarCategoria(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
@@ -292,7 +292,7 @@ class InventarioController extends BaseController
         $datos = $this->validarCampos([
             'id'     => ['label' => 'ID de la categoría', 'type' => 'id'],
             'nombre' => ['label' => 'nombre de categoría', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100],
-        ]);
+        ], $datosEntrada);
 
         $id     = $datos['id'];
         $nombre = $datos['nombre'];
@@ -305,14 +305,14 @@ class InventarioController extends BaseController
         }
     }
 
-    private function eliminarCategoria(): void
+    private function setEliminarCategoria(mixed $id, mixed $csrfToken): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($this->get('id'), 'ID de la categoría');
+        $id = Validator::id($id, 'ID de la categoría');
         $this->set('id', $id);
         $resultado = $this->getModel()->eliminarCategoria($id);
         if ($resultado) {

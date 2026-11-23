@@ -47,21 +47,21 @@ class CiberController extends BaseController
 
         try {
             match ($action) {
-                'estaciones'    => $this->estaciones(),
-                'tarifas'       => $this->tarifas(),
-                'clientes'      => $this->clientes(),
-                'buscarCliente' => $this->buscarCliente(),
-                'iniciar'       => $this->iniciar(),
-                'finalizar'     => $this->finalizar(),
-                'estadisticas'  => $this->estadisticas(),
-                'historial'     => $this->historial(),
-                'tiposActivo'   => $this->tiposActivo(),
-                'obtenerPC'     => $this->obtenerPC(),
-                'crearPC'       => $this->crearPC(),
-                'actualizarPC'  => $this->actualizarPC(),
-                'eliminarPC'    => $this->eliminarPC(),
-                'cambiarEstadoPC' => $this->cambiarEstadoPC(),
-                default         => $this->json(false, null, 'La acción solicitada no es válida.'),
+                'estaciones'      => $this->setEstaciones(),
+                'tarifas'         => $this->setTarifas(),
+                'clientes'        => $this->setClientes(),
+                'buscarCliente'   => $this->setBuscarCliente($this->get('cedula', '')),
+                'iniciar'         => $this->setIniciar($this->getAll()),
+                'finalizar'       => $this->setFinalizar($this->get('sesion_id'), $this->get('csrf_token')),
+                'estadisticas'    => $this->setEstadisticas(),
+                'historial'       => $this->setHistorial($this->get('activo_id')),
+                'tiposActivo'     => $this->setTiposActivo(),
+                'obtenerPC'       => $this->setObtenerPC($this->get('id')),
+                'crearPC'         => $this->setCrearPC($this->getAll()),
+                'actualizarPC'    => $this->setActualizarPC($this->getAll()),
+                'eliminarPC'      => $this->setEliminarPC($this->get('id'), $this->get('csrf_token')),
+                'cambiarEstadoPC' => $this->setCambiarEstadoPC($this->get('id'), $this->get('activa'), $this->get('csrf_token')),
+                default           => $this->json(false, null, 'La acción solicitada no es válida.'),
             };
         } catch (ValidationException $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage(), 'fieldErrors' => $e->errores()]);
@@ -94,7 +94,7 @@ class CiberController extends BaseController
     /**
      * API: Lista de estaciones (activas de cybercafé) con su estado.
      */
-    private function estaciones(): void
+    private function setEstaciones(): void
     {
         $estaciones = $this->getModel()->listarEstaciones();
         echo json_encode(['success' => true, 'data' => $estaciones]);
@@ -103,7 +103,7 @@ class CiberController extends BaseController
     /**
      * API: Tarifas disponibles.
      */
-    private function tarifas(): void
+    private function setTarifas(): void
     {
         echo json_encode(['success' => true, 'data' => $this->getModel()->listarTarifas()]);
     }
@@ -111,7 +111,7 @@ class CiberController extends BaseController
     /**
      * API: Lista de clientes registrados para el selector del formulario.
      */
-    private function clientes(): void
+    private function setClientes(): void
     {
         $clientes = (new Cliente())->obtenerClientes();
         echo json_encode(['success' => true, 'data' => $clientes]);
@@ -120,9 +120,9 @@ class CiberController extends BaseController
     /**
      * API: Busca un cliente por cédula para precargar el formulario.
      */
-    private function buscarCliente(): void
+    private function setBuscarCliente(mixed $cedula): void
     {
-        $cedula = Validator::busqueda($this->get('cedula', ''), 'cédula');
+        $cedula = Validator::busqueda($cedula ?? '', 'cédula');
         $this->set('cedula', $cedula);
         if ($cedula === '') {
             echo json_encode(['success' => true, 'data' => null]);
@@ -135,13 +135,13 @@ class CiberController extends BaseController
     /**
      * API: Inicia una sesión de cybercafé.
      */
-    private function iniciar(): void
+    private function setIniciar(array $datosEntrada): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             echo json_encode(['success' => false, 'error' => 'El método de la solicitud no está permitido.']);
             return;
         }
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -154,7 +154,7 @@ class CiberController extends BaseController
             'activo_id'  => ['label' => 'equipo (PC)', 'type' => 'id'],
             'tarifa_id'  => ['label' => 'tarifa', 'type' => 'id'],
             'tiempo_uso' => ['label' => 'tiempo de uso', 'type' => 'tiempoUso'],
-        ]);
+        ], $datosEntrada);
 
         $ciudadano = $datos['ciudadano'];
         $cedula    = $datos['cedula'];
@@ -192,18 +192,18 @@ class CiberController extends BaseController
     /**
      * API: Finaliza una sesión de cybercafé.
      */
-    private function finalizar(): void
+    private function setFinalizar(mixed $sesionId, mixed $csrfToken): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             echo json_encode(['success' => false, 'error' => 'El método de la solicitud no está permitido.']);
             return;
         }
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
 
-        $sesionId = Validator::id($this->get('sesion_id'), 'ID de sesión');
+        $sesionId = Validator::id($sesionId, 'ID de sesión');
         $this->set('sesion_id', $sesionId);
 
         $resultado = $this->getModel()->finalizarSesion($sesionId);
@@ -217,7 +217,7 @@ class CiberController extends BaseController
     /**
      * API: Estadísticas del cyber.
      */
-    private function estadisticas(): void
+    private function setEstadisticas(): void
     {
         $estaciones = $this->getModel()->listarEstaciones();
         $total = count($estaciones);
@@ -238,9 +238,9 @@ class CiberController extends BaseController
     /**
      * API: Historial de sesiones de una estación.
      */
-    private function historial(): void
+    private function setHistorial(mixed $activoId): void
     {
-        $activoId = Validator::id($this->get('activo_id'), 'ID del equipo');
+        $activoId = Validator::id($activoId, 'ID del equipo');
         $this->set('activo_id', $activoId);
         $historial = $this->getModel()->historialEstacion($activoId);
         echo json_encode(['success' => true, 'data' => $historial]);
@@ -249,7 +249,7 @@ class CiberController extends BaseController
     /**
      * API: Tipos de activo para el selector de PC.
      */
-    private function tiposActivo(): void
+    private function setTiposActivo(): void
     {
         echo json_encode(['success' => true, 'data' => $this->getModel()->listarTiposActivo()]);
     }
@@ -257,9 +257,9 @@ class CiberController extends BaseController
     /**
      * API: Obtener una PC para editar.
      */
-    private function obtenerPC(): void
+    private function setObtenerPC(mixed $id): void
     {
-        $id = Validator::id($this->get('id'), 'ID de la PC');
+        $id = Validator::id($id, 'ID de la PC');
         $this->set('id', $id);
         $pc = $this->getModel()->obtenerPC($id);
         echo json_encode(
@@ -272,13 +272,13 @@ class CiberController extends BaseController
     /**
      * API: Crear una PC (activo de cybercafé).
      */
-    private function crearPC(): void
+    private function setCrearPC(array $datosEntrada): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             echo json_encode(['success' => false, 'error' => 'El método de la solicitud no está permitido.']);
             return;
         }
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -288,7 +288,7 @@ class CiberController extends BaseController
             'descripcion'    => ['label' => 'descripción', 'type' => 'texto', 'required' => false, 'max' => 1000, 'pattern' => Validator::patron('aplicacion.descripcion'), 'patternMessage' => 'La descripción contiene caracteres no permitidos'],
             'tipo_activo_id' => ['label' => 'tipo de PC', 'type' => 'id'],
             'activa'         => ['label' => 'estado', 'type' => 'bool', 'required' => false],
-        ]);
+        ], $datosEntrada);
 
         $marca       = $datos['marca'];
         $descripcion = $datos['descripcion'];
@@ -311,13 +311,13 @@ class CiberController extends BaseController
     /**
      * API: Actualizar una PC.
      */
-    private function actualizarPC(): void
+    private function setActualizarPC(array $datosEntrada): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             echo json_encode(['success' => false, 'error' => 'El método de la solicitud no está permitido.']);
             return;
         }
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -328,7 +328,7 @@ class CiberController extends BaseController
             'descripcion'    => ['label' => 'descripción', 'type' => 'texto', 'required' => false, 'max' => 1000, 'pattern' => Validator::patron('aplicacion.descripcion'), 'patternMessage' => 'La descripción contiene caracteres no permitidos'],
             'tipo_activo_id' => ['label' => 'tipo de PC', 'type' => 'id'],
             'activa'         => ['label' => 'estado', 'type' => 'bool', 'required' => false],
-        ]);
+        ], $datosEntrada);
 
         $id          = $datos['id'];
         $marca       = $datos['marca'];
@@ -353,19 +353,19 @@ class CiberController extends BaseController
     /**
      * API: Cambiar el estado activa/desactivada de una PC.
      */
-    private function cambiarEstadoPC(): void
+    private function setCambiarEstadoPC(mixed $id, mixed $activa, mixed $csrfToken): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             echo json_encode(['success' => false, 'error' => 'El método de la solicitud no está permitido.']);
             return;
         }
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
 
-        $id     = Validator::id($this->get('id'), 'ID de la PC');
-        $activa = Validator::bool($this->get('activa'), 'estado', true);
+        $id     = Validator::id($id, 'ID de la PC');
+        $activa = Validator::bool($activa, 'estado', true);
         $this->set('id', $id)->set('activa', $activa);
 
         $resultado = $this->getModel()->cambiarEstadoPC($id, $activa);
@@ -379,18 +379,18 @@ class CiberController extends BaseController
     /**
      * API: Eliminar una PC (solo si no tiene sesiones).
      */
-    private function eliminarPC(): void
+    private function setEliminarPC(mixed $id, mixed $csrfToken): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             echo json_encode(['success' => false, 'error' => 'El método de la solicitud no está permitido.']);
             return;
         }
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
 
-        $id = Validator::id($this->get('id'), 'ID de la PC');
+        $id = Validator::id($id, 'ID de la PC');
         $this->set('id', $id);
 
         $resultado = $this->getModel()->eliminarPC($id);

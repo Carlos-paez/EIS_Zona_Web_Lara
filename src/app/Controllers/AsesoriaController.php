@@ -38,12 +38,12 @@ class AsesoriaController extends BaseController
 
         try {
             match ($action) {
-                'listar'     => $this->listar(),
-                'detalle'    => $this->detalle(),
-                'buscar'     => $this->buscar(),
-                'clientes'   => $this->clientes(),
-                'crear'      => $this->crear(),
-                'kpis'       => $this->kpis(),
+                'listar'     => $this->setListar(),
+                'detalle'    => $this->setDetalle($this->get('id')),
+                'buscar'     => $this->setBuscar($this->get('cedula', '')),
+                'clientes'   => $this->setClientes(),
+                'crear'      => $this->setCrear($this->getAll()),
+                'kpis'       => $this->setKpis(),
                 default      => $this->json(false, null, 'La acción solicitada no es válida.'),
             };
         } catch (ValidationException $e) {
@@ -59,13 +59,13 @@ class AsesoriaController extends BaseController
         }
     }
 
-    private function listar(): void
+    private function setListar(): void
     {
         $asesorias = $this->getModel()->obtenerTodas();
         echo json_encode(['success' => true, 'data' => $asesorias]);
     }
 
-    private function kpis(): void
+    private function setKpis(): void
     {
         $total = $this->getModel()->obtenerTodas();
         $porEstado = $this->getModel()->contarPorEstado();
@@ -90,9 +90,9 @@ class AsesoriaController extends BaseController
         ]);
     }
 
-    private function detalle(): void
+    private function setDetalle(mixed $id): void
     {
-        $id = Validator::id($this->get('id'), 'ID de la asesoría');
+        $id = Validator::id($id, 'ID de la asesoría');
         $this->set('id', $id);
         $asesoria = $this->getModel()->obtenerPorId($id);
         if ($asesoria) {
@@ -102,9 +102,9 @@ class AsesoriaController extends BaseController
         }
     }
 
-    private function buscar(): void
+    private function setBuscar(mixed $cedula): void
     {
-        $cedula = Validator::busqueda($this->get('cedula', ''), 'cédula');
+        $cedula = Validator::busqueda($cedula ?? '', 'cédula');
         $this->set('cedula', $cedula);
         if ($cedula === '') {
             echo json_encode(['success' => true, 'data' => []]);
@@ -117,15 +117,15 @@ class AsesoriaController extends BaseController
     /**
      * API: Lista de clientes registrados para el selector del formulario.
      */
-    private function clientes(): void
+    private function setClientes(): void
     {
         $clientes = (new Cliente())->obtenerClientes();
         $this->json(true, $clientes);
     }
 
-    private function crear(): void
+    private function setCrear(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);
             return;
         }
@@ -137,7 +137,7 @@ class AsesoriaController extends BaseController
             'descripcion' => ['label' => 'descripción', 'type' => 'texto', 'required' => false, 'max' => 1000, 'pattern' => Validator::patron('aplicacion.descripcion'), 'patternMessage' => 'La descripción contiene caracteres no permitidos'],
             'direccion'   => ['label' => 'dirección', 'type' => 'texto', 'required' => false, 'max' => 500, 'pattern' => Validator::patron('aplicacion.direccion'), 'patternMessage' => 'La dirección contiene caracteres no permitidos'],
             'telefono'    => ['label' => 'teléfono', 'type' => 'telefono'],
-        ]);
+        ], $datosEntrada);
 
         $ciudadano   = $datos['ciudadano'];
         $cedula      = $datos['cedula'];

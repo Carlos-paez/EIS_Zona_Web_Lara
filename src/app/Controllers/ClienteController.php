@@ -48,12 +48,12 @@ class ClienteController extends BaseController
 
         try {
             match ($action) {
-                'listar'     => $this->listar(),
-                'detalle'    => $this->detalle(),
-                'crear'      => $this->crear(),
-                'actualizar' => $this->actualizar(),
-                'eliminar'   => $this->eliminar(),
-                'kpis'       => $this->kpis(),
+                'listar'     => $this->setListar(),
+                'detalle'    => $this->setDetalle($this->get('id')),
+                'crear'      => $this->setCrear($this->getAll()),
+                'actualizar' => $this->setActualizar($this->getAll()),
+                'eliminar'   => $this->setEliminar($this->get('id'), $this->get('csrf_token')),
+                'kpis'       => $this->setKpis(),
                 default      => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (ValidationException $e) {
@@ -74,13 +74,13 @@ class ClienteController extends BaseController
         }
     }
 
-    private function listar(): void
+    private function setListar(): void
     {
         $clientes = $this->getModel()->obtenerClientes();
         $this->jsonSuccess($clientes);
     }
 
-    private function kpis(): void
+    private function setKpis(): void
     {
         $this->setResult([
             'total' => $this->getModel()->totalClientes(),
@@ -88,9 +88,9 @@ class ClienteController extends BaseController
         $this->jsonSuccess($this->getResult());
     }
 
-    private function detalle(): void
+    private function setDetalle(mixed $id): void
     {
-        $id = Validator::id($this->get('id'), 'ID del cliente');
+        $id = Validator::id($id, 'ID del cliente');
         $this->set('id', $id);
         $cliente = $this->getModel()->obtenerClientePorId($id);
         if ($cliente) {
@@ -100,9 +100,9 @@ class ClienteController extends BaseController
         }
     }
 
-    private function crear(): void
+    private function setCrear(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
@@ -113,7 +113,7 @@ class ClienteController extends BaseController
             'apellido'  => ['label' => 'apellido', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El apellido contiene caracteres no permitidos'],
             'direccion' => ['label' => 'dirección', 'type' => 'texto', 'required' => false, 'max' => 500, 'pattern' => Validator::patron('aplicacion.direccion'), 'patternMessage' => 'La dirección contiene caracteres no permitidos'],
             'telefono'  => ['label' => 'teléfono', 'type' => 'telefono'],
-        ]);
+        ], $datosEntrada);
 
         $cedula    = $datos['cedula'];
         $nombre    = $datos['nombre'];
@@ -140,9 +140,9 @@ class ClienteController extends BaseController
         }
     }
 
-    private function actualizar(): void
+    private function setActualizar(array $datosEntrada): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken($datosEntrada['csrf_token'] ?? null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
@@ -154,7 +154,7 @@ class ClienteController extends BaseController
             'apellido'  => ['label' => 'apellido', 'type' => 'texto', 'required' => true, 'min' => 2, 'max' => 100, 'pattern' => Validator::patron('aplicacion.texto_libre'), 'patternMessage' => 'El apellido contiene caracteres no permitidos'],
             'direccion' => ['label' => 'dirección', 'type' => 'texto', 'required' => false, 'max' => 500, 'pattern' => Validator::patron('aplicacion.direccion'), 'patternMessage' => 'La dirección contiene caracteres no permitidos'],
             'telefono'  => ['label' => 'teléfono', 'type' => 'telefono'],
-        ]);
+        ], $datosEntrada);
 
         $id        = $datos['id'];
         $cedula    = $datos['cedula'];
@@ -183,14 +183,14 @@ class ClienteController extends BaseController
         }
     }
 
-    private function eliminar(): void
+    private function setEliminar(mixed $id, mixed $csrfToken): void
     {
-        if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
+        if (!Router::verifyCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
             $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
             return;
         }
 
-        $id = Validator::id($this->get('id'), 'ID del cliente');
+        $id = Validator::id($id, 'ID del cliente');
         $this->set('id', $id);
         $resultado = $this->getModel()->eliminarCliente($id);
         if ($resultado) {

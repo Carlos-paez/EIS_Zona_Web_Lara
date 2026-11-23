@@ -61,10 +61,10 @@ class ReporteController extends BaseController
 
         try {
             match ($action) {
-                'kpis'      => $this->kpis(),
-                'filtros'   => $this->filtros(),
-                'consultar' => $this->consultar(),
-                'exportar'  => $this->exportar(),
+                'kpis'      => $this->setKpis(),
+                'filtros'   => $this->setFiltros(),
+                'consultar' => $this->setConsultar($this->getAll()),
+                'exportar'  => $this->setExportar($this->getAll()),
                 default     => $this->json(false, null, 'La acción solicitada no es válida.'),
             };
         } catch (ValidationException $e) {
@@ -78,18 +78,19 @@ class ReporteController extends BaseController
         }
     }
 
-    private function kpis(): void
+    private function setKpis(): void
     {
         $this->json(true, $this->getModel()->kpis());
     }
 
-    private function filtros(): void
+    private function setFiltros(): void
     {
         $this->json(true, $this->getModel()->catalogosFiltros());
     }
 
-    private function consultar(): void
+    private function setConsultar(array $datosEntrada): void
     {
+        $this->setInput($datosEntrada);
         $datos = $this->validarFiltros();
 
         $tipo = $datos['tipo'];
@@ -112,8 +113,9 @@ class ReporteController extends BaseController
         echo json_encode(['success' => true, 'data' => $resultado]);
     }
 
-    private function exportar(): void
+    private function setExportar(array $datosEntrada): void
     {
+        $this->setInput($datosEntrada);
         if (!Router::verifyCsrfToken($this->get('csrf_token'))) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'error' => 'La sesión o el formulario expiró. Recarga la página e intenta de nuevo.']);

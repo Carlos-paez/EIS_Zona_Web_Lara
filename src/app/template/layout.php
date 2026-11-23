@@ -42,22 +42,27 @@
             overflow: hidden;
             transition: max-height 0.3s ease, padding 0.3s ease;
         }
+
         .has-submenu.open .submenu-list {
             display: block;
             max-height: 200px;
             padding: 0.25rem 0 0.25rem 1rem;
         }
+
         .has-submenu .submenu-arrow {
             transition: transform 0.25s ease;
         }
+
         .has-submenu.open .submenu-arrow {
             transform: rotate(90deg);
         }
+
         .has-submenu .submenu-list li a {
             padding: 0 1rem;
             font-size: 0.9rem;
             line-height: 2.5rem;
         }
+
         .has-submenu .submenu-parent {
             position: relative;
         }
@@ -88,72 +93,72 @@
                     class="material-icons left">dashboard</i>Dashboard</a></li>
         <!-- Inventario - Gestión de productos y stock -->
         <?php if ($puede('gestion_productos')): ?>
-        <li><a href="?pagina=inventario" class="sidenav-link<?php echo $pagina === 'inventario' ? ' active' : ''; ?>"><i
-                    class="material-icons left">inventory_2</i>Inventario</a></li>
+            <li><a href="?pagina=inventario" class="sidenav-link<?php echo $pagina === 'inventario' ? ' active' : ''; ?>"><i
+                        class="material-icons left">inventory_2</i>Inventario</a></li>
         <?php endif; ?>
         <!-- Ventas (POS) - Punto de venta -->
         <?php if ($puede('gestion_ventas')): ?>
-        <li><a href="?pagina=ventas" class="sidenav-link<?php echo $pagina === 'ventas' ? ' active' : ''; ?>"><i
-                    class="material-icons left">shopping_cart</i>Ventas (POS)</a></li>
+            <li><a href="?pagina=ventas" class="sidenav-link<?php echo $pagina === 'ventas' ? ' active' : ''; ?>"><i
+                        class="material-icons left">shopping_cart</i>Ventas (POS)</a></li>
         <?php endif; ?>
         <!-- Clientes - Gestión de información de clientes -->
         <?php if ($puede('gestion_clientes')): ?>
-        <li><a href="?pagina=clientes" class="sidenav-link<?php echo $pagina === 'clientes' ? ' active' : ''; ?>"><i
-                    class="material-icons left">badge</i>Clientes</a></li>
+            <li><a href="?pagina=clientes" class="sidenav-link<?php echo $pagina === 'clientes' ? ' active' : ''; ?>"><i
+                        class="material-icons left">badge</i>Clientes</a></li>
         <?php endif; ?>
         <!-- Solicitudes - Menú desplegable con submódulos -->
         <?php if ($puede('gestion_abastecimiento') || $puede('gestion_proveedores')): ?>
-        <li class="has-submenu<?php echo in_array($pagina, ['proveedores', 'proveedores-gestion']) ? ' open' : ''; ?>">
-            <a href="javascript:void(0);" class="sidenav-link submenu-parent<?php echo in_array($pagina, ['proveedores', 'proveedores-gestion']) ? ' active' : ''; ?>">
-                <i class="material-icons left">request_quote</i>
-                <span>Solicitudes</span>
-                <i class="material-icons submenu-arrow" style="position:absolute;right:1rem;">arrow_right</i>
-            </a>
-            <ul class="submenu-list">
-                <?php if ($puede('gestion_abastecimiento')): ?>
-                <li><a href="?pagina=proveedores" class="sidenav-link<?php echo $pagina === 'proveedores' ? ' active' : ''; ?>">Órdenes de Compra</a></li>
-                <?php endif; ?>
-                <?php if ($puede('gestion_proveedores')): ?>
-                <li><a href="?pagina=proveedores-gestion" class="sidenav-link<?php echo $pagina === 'proveedores-gestion' ? ' active' : ''; ?>">Proveedores</a></li>
-                <?php endif; ?>
-            </ul>
-        </li>
+            <li class="has-submenu<?php echo in_array($pagina, ['proveedores', 'proveedores-gestion']) ? ' open' : ''; ?>">
+                <a href="javascript:void(0);" class="sidenav-link submenu-parent<?php echo in_array($pagina, ['proveedores', 'proveedores-gestion']) ? ' active' : ''; ?>">
+                    <i class="material-icons left">request_quote</i>
+                    <span>Solicitudes</span>
+                    <i class="material-icons submenu-arrow" style="position:absolute;right:1rem;">arrow_right</i>
+                </a>
+                <ul class="submenu-list">
+                    <?php if ($puede('gestion_abastecimiento')): ?>
+                        <li><a href="?pagina=proveedores" class="sidenav-link<?php echo $pagina === 'proveedores' ? ' active' : ''; ?>">Órdenes de Compra</a></li>
+                    <?php endif; ?>
+                    <?php if ($puede('gestion_proveedores')): ?>
+                        <li><a href="?pagina=proveedores-gestion" class="sidenav-link<?php echo $pagina === 'proveedores-gestion' ? ' active' : ''; ?>">Proveedores</a></li>
+                    <?php endif; ?>
+                </ul>
+            </li>
         <?php endif; ?>
         <!-- Cyber - Control de estaciones de cybercafé -->
         <?php if ($puede('gestion_ciber')): ?>
-        <li><a href="?pagina=ciberControl"
-                class="sidenav-link<?php echo $pagina === 'ciberControl' ? ' active' : ''; ?>"><i
-                    class="material-icons left">computer</i>Cyber</a></li>
+            <li><a href="?pagina=ciberControl"
+                    class="sidenav-link<?php echo $pagina === 'ciberControl' ? ' active' : ''; ?>"><i
+                        class="material-icons left">computer</i>Cyber</a></li>
         <?php endif; ?>
         <!-- Reportes - Generación de reportes -->
         <?php if ($puede('ver_reportes')): ?>
-        <li><a href="?pagina=reportes" class="sidenav-link<?php echo $pagina === 'reportes' ? ' active' : ''; ?>"><i
-                    class="material-icons left">bar_chart</i>Reportes</a></li>
+            <li><a href="?pagina=reportes" class="sidenav-link<?php echo $pagina === 'reportes' ? ' active' : ''; ?>"><i
+                        class="material-icons left">bar_chart</i>Reportes</a></li>
         <?php endif; ?>
         <!-- Activos - Gestión de activos fijos -->
         <?php if ($puede('gestion_activos')): ?>
-        <li><a href="?pagina=activos" class="sidenav-link<?php echo $pagina === 'activos' ? ' active' : ''; ?>"><i
-                    class="material-icons left">build</i>Activos</a></li>
+            <li><a href="?pagina=activos" class="sidenav-link<?php echo $pagina === 'activos' ? ' active' : ''; ?>"><i
+                        class="material-icons left">build</i>Activos</a></li>
         <?php endif; ?>
         <!-- Asesoría Legal - Módulo de consultas legales -->
         <?php if ($puede('gestion_asesoria')): ?>
-        <li><a href="?pagina=asesorias" class="sidenav-link<?php echo $pagina === 'asesorias' ? ' active' : ''; ?>"><i
-                    class="material-icons left">gavel</i>Asesoría Legal</a></li>
+            <li><a href="?pagina=asesorias" class="sidenav-link<?php echo $pagina === 'asesorias' ? ' active' : ''; ?>"><i
+                        class="material-icons left">gavel</i>Asesoría Legal</a></li>
         <?php endif; ?>
         <?php if ($puede('gestion_usuarios') || $puede('configuracion')): ?>
-        <li>
-            <div class="divider"></div>
-        </li> <!-- Separador visual entre menú principal y configuración -->
+            <li>
+                <div class="divider"></div>
+            </li> <!-- Separador visual entre menú principal y configuración -->
         <?php endif; ?>
         <!-- Usuarios/Configuración - Administración de usuarios del sistema -->
         <?php if ($puede('gestion_usuarios')): ?>
-        <li><a href="?pagina=usuarios" class="sidenav-link<?php echo $pagina === 'usuarios' ? ' active' : ''; ?>"><i
-                    class="material-icons left">settings</i>Configuración</a></li>
+            <li><a href="?pagina=usuarios" class="sidenav-link<?php echo $pagina === 'usuarios' ? ' active' : ''; ?>"><i
+                        class="material-icons left">settings</i>Configuración</a></li>
         <?php endif; ?>
         <!-- Roles y Permisos -->
         <?php if ($puede('configuracion')): ?>
-        <li><a href="?pagina=roles" class="sidenav-link<?php echo $pagina === 'roles' ? ' active' : ''; ?>"><i
-                    class="material-icons left">admin_panel_settings</i>Roles y Permisos</a></li>
+            <li><a href="?pagina=roles" class="sidenav-link<?php echo $pagina === 'roles' ? ' active' : ''; ?>"><i
+                        class="material-icons left">admin_panel_settings</i>Roles y Permisos</a></li>
         <?php endif; ?>
         <!-- Manual de Usuario - Ayuda incrustada en el sistema -->
         <li><a href="?pagina=manual_usuario" class="sidenav-link<?php echo $pagina === 'manual_usuario' ? ' active' : ''; ?>"><i
@@ -182,7 +187,7 @@
                     <!-- Header extra opcional (ej: chips de estado en ciberControl) -->
                     <!-- Se muestra solo si la variable $headerExtra no está vacía, definida desde el controlador -->
                     <?php if (!empty($headerExtra)): ?>
-                    <li class="header-extra"><?php echo $headerExtra; ?></li>
+                        <li class="header-extra"><?php echo $headerExtra; ?></li>
                     <?php endif; ?>
                     <!-- Reloj digital actualizado por JS (solo ícono en móvil) -->
                     <li><span id="clock" class="white-text"
@@ -256,20 +261,20 @@
 
     <!-- CSRF Token global para peticiones AJAX -->
     <script>
-    window.EIS = window.EIS || {};
-    window.EIS.csrfToken = '<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>';
-    window.EIS.userId = '<?php echo $userId; ?>';
-    $.ajaxSetup({
-        beforeSend: function(xhr, settings) {
-            if (settings.type === 'POST' || settings.type === 'post') {
-                if (typeof settings.data === 'string') {
-                    settings.data += '&csrf_token=' + encodeURIComponent(window.EIS.csrfToken);
-                } else if (typeof settings.data === 'object' && settings.data !== null) {
-                    settings.data.csrf_token = window.EIS.csrfToken;
+        window.EIS = window.EIS || {};
+        window.EIS.csrfToken = '<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>';
+        window.EIS.userId = '<?php echo $userId; ?>';
+        $.ajaxSetup({
+            beforeSend: function(xhr, settings) {
+                if (settings.type === 'POST' || settings.type === 'post') {
+                    if (typeof settings.data === 'string') {
+                        settings.data += '&csrf_token=' + encodeURIComponent(window.EIS.csrfToken);
+                    } else if (typeof settings.data === 'object' && settings.data !== null) {
+                        settings.data.csrf_token = window.EIS.csrfToken;
+                    }
                 }
             }
-        }
-    });
+        });
     </script>
 
     <!-- ========== SCRIPTS ESPECÍFICOS POR PÁGINA (CARGA CONDICIONAL) ========== -->
@@ -277,91 +282,94 @@
 
     <!-- Módulo POS (Punto de Venta) -->
     <?php if ($pagina === 'ventas'): ?>
-    <script src="Public/js/app.pos.js"></script>
+        <script src="Public/js/app.pos.js"></script>
     <?php endif; ?>
 
     <!-- Módulo Cyber (Control de estaciones) -->
     <?php if ($pagina === 'ciberControl'): ?>
-    <script src="Public/js/app.cyber.js"></script>
+        <script src="Public/js/app.cyber.js"></script>
     <?php endif; ?>
 
     <!-- Módulo Asesoría Legal -->
     <?php if ($pagina === 'asesorias'): ?>
-    <script src="Public/js/app.legal.js"></script>
+        <script src="Public/js/app.legal.js"></script>
     <?php endif; ?>
 
     <!-- Módulo de Inventario -->
     <?php if ($pagina === 'inventario'): ?>
-    <script src="Public/js/app.inventario.js"></script>
+        <script src="Public/js/app.inventario.js"></script>
     <?php endif; ?>
 
     <!-- Módulo de Roles y Permisos -->
     <?php if ($pagina === 'roles'): ?>
-    <script src="Public/js/app.roles.js"></script>
+        <script src="Public/js/app.roles.js"></script>
     <?php endif; ?>
 
     <!-- Módulo de Proveedores/Solicitudes -->
     <?php if ($pagina === 'proveedores'): ?>
-    <script src="Public/js/app.proveedores.js"></script>
+        <script src="Public/js/app.proveedores.js"></script>
     <?php endif; ?>
 
     <!-- Módulo de Gestión de Proveedores -->
     <?php if ($pagina === 'proveedores-gestion'): ?>
-    <script src="Public/js/app.proveedores-gestion.js"></script>
+        <script src="Public/js/app.proveedores-gestion.js"></script>
     <?php endif; ?>
 
     <!-- Módulo de Clientes -->
     <?php if ($pagina === 'clientes'): ?>
-    <script src="Public/js/app.clientes.js"></script>
+        <script src="Public/js/app.clientes.js"></script>
     <?php endif; ?>
 
     <!-- Módulo de Reportes -->
     <?php if ($pagina === 'reportes'): ?>
-    <script src="Public/js/app.reportes.js"></script>
+        <script src="Public/js/app.reportes.js"></script>
     <?php endif; ?>
 
     <!-- Módulo de Gestión de Activos -->
     <?php if ($pagina === 'activos'): ?>
-    <script src="Public/js/app.activos.js"></script>
+        <script src="Public/js/app.activos.js"></script>
     <?php endif; ?>
 
     <!-- Módulo de Usuarios -->
     <?php if ($pagina === 'usuarios'): ?>
-    <script src="Public/js/app.usuarios.js"></script>
+        <script src="Public/js/app.usuarios.js"></script>
     <?php endif; ?>
 
     <!-- Manual de usuario: generación directa del PDF (librerías locales) -->
     <?php if ($pagina === 'manual_usuario'): ?>
-    <script src="Public/js/html2canvas.min.js"></script>
-    <script src="Public/js/jspdf.umd.min.js"></script>
+        <script src="Public/js/html2canvas.min.js"></script>
+        <script src="Public/js/jspdf.umd.min.js"></script>
     <?php endif; ?>
 
     <!-- Global 403 handler for AJAX requests -->
     <script>
-    $(document).ajaxError(function(event, jqxhr) {
-        if (jqxhr.status === 403) {
-            try {
-                var response = jqxhr.responseJSON;
-                var message = (response && response.error) ? response.error : 'No tienes permisos para realizar esta acción.';
-            } catch (e) {
-                var message = 'No tienes permisos para realizar esta acción.';
+        $(document).ajaxError(function(event, jqxhr) {
+            if (jqxhr.status === 403) {
+                try {
+                    var response = jqxhr.responseJSON;
+                    var message = (response && response.error) ? response.error : 'No tienes permisos para realizar esta acción.';
+                } catch (e) {
+                    var message = 'No tienes permisos para realizar esta acción.';
+                }
+                if (typeof M !== 'undefined' && M.toast) {
+                    M.toast({
+                        html: '<i class="material-icons left">block</i>' + message,
+                        classes: 'red darken-2'
+                    });
+                } else {
+                    alert(message);
+                }
             }
-            if (typeof M !== 'undefined' && M.toast) {
-                M.toast({html: '<i class="material-icons left">block</i>' + message, classes: 'red darken-2'});
-            } else {
-                alert(message);
-            }
-        }
-    });
+        });
     </script>
 
     <!-- Registrar Service Worker para funcionamiento offline (PWA) -->
     <script>
-    // Verifico si el navegador soporta Service Workers
-    if ('serviceWorker' in navigator) {
-        // Registro el archivo sw.js para habilitar caché offline y funcionalidad PWA
-        navigator.serviceWorker.register('sw.js');
-    }
+        // Verifico si el navegador soporta Service Workers
+        if ('serviceWorker' in navigator) {
+            // Registro el archivo sw.js para habilitar caché offline y funcionalidad PWA
+            navigator.serviceWorker.register('sw.js');
+        }
     </script>
 </body>
 
