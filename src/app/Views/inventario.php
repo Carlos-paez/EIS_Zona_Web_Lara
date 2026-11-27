@@ -204,177 +204,9 @@
                     </tr>
                 </thead>
 
-                <!-- Cuerpo de la tabla (tbody) -->
+                <!-- Cuerpo de la tabla (tbody): la página la carga DataTables desde ?action=dt -->
                 <tbody>
-
-                    <!-- ---------------------------------------------------------------- -->
-                    <!-- CASO: NO HAY PRODUCTOS -->
-                    <!-- Muestra una fila con mensaje y icono grande si no hay registros -->
-                    <!-- ---------------------------------------------------------------- -->
-                    <?php
-                    // Verifico si el array de productos esta vacio
-                    if (empty($productos)): ?>
-                        <tr>
-                            <!-- Fila unica que ocupa las 6 columnas (colspan=6) -->
-                            <td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">
-                                <!-- Icono grande de inventario -->
-                                <i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">inventory_2</i>
-                                <!-- Mensaje indicando que no hay productos registrados -->
-                                No hay productos registrados
-                            </td>
-                        </tr>
-                    <?php
-                    // CASO: HAY PRODUCTOS
-                    // Los recorro con un foreach generando una fila por cada uno
-                    else: ?>
-                        <?php
-                        // Inicio del bucle que itera sobre cada producto
-                        foreach ($productos as $p):
-                            // --- LOGICA PARA DETERMINAR EL ESTADO DEL PRODUCTO ---
-                            // Segun el stock respecto al minimo, se asignan colores e iconos
-
-                            // Inicializo las variables que usare en la fila
-                            $estado = '';      // Texto del estado: "Sin stock", "Critico" u "OK"
-                            $badgeClass = '';  // Clase CSS para el color de fondo del badge
-                            $icon = '';        // Icono de Material Icons a mostrar
-                            $barClass = '';    // Color de la barra de progreso de stock
-                            $barWidth = 0;     // Ancho porcentual de la barra de stock
-                            $iconBg = '';      // Color de fondo del circulo del icono
-                            $stockColor = '';  // Color del texto del stock
-
-                            // CASO 1: Stock en CERO o negativo -> "Sin stock" (rojo)
-                            if ($p['stock'] <= 0) {
-                                $estado = 'Sin stock';
-                                // Fondo rojo claro, texto rojo oscuro
-                                $badgeClass = 'background:#fce4ec;color:#c62828;';
-                                // Icono de "bloqueado/prohibido"
-                                $icon = 'block';
-                                // Color rojo para la barra de progreso
-                                $barClass = 'var(--danger)';
-                                // Fondo del icono rojo claro
-                                $iconBg = '#fce4ec';
-                                // Color del icono rojo
-                                $iconColor = 'var(--danger)';
-                                // Color del texto del stock rojo
-                                $stockColor = 'var(--danger)';
-                                // Barra vacia (0% de ancho)
-                                $barWidth = 0;
-
-                            // CASO 2: Stock entre 1 y el minimo -> "Critico" (rojo)
-                            } elseif ($p['stock'] <= $p['stock_minimo']) {
-                                $estado = 'Crítico';
-                                // Mismos colores rojos que sin stock
-                                $badgeClass = 'background:#fce4ec;color:#c62828;';
-                                $icon = 'warning';     // Icono de advertencia
-                                $barClass = 'var(--danger)';
-                                $iconBg = '#fce4ec';
-                                $iconColor = 'var(--danger)';
-                                $stockColor = 'var(--danger)';
-                                // La barra muestra el porcentaje respecto al minimo, minimo 5% para que se vea
-                                $barWidth = $p['stock_minimo'] > 0 ? max(5, ($p['stock'] / $p['stock_minimo']) * 100) : 50;
-
-                            // CASO 3: Stock mayor al minimo -> "OK" (verde)
-                            } else {
-                                $estado = 'OK';
-                                // Fondo verde claro, texto verde oscuro
-                                $badgeClass = 'background:#e8f5e9;color:#2e7d32;';
-                                // Icono de verificado (check)
-                                $icon = 'check_circle';
-                                $barClass = 'var(--success)';
-                                $iconBg = '#e8f5e9';
-                                $iconColor = 'var(--success)';
-                                $stockColor = 'var(--success)';
-                                // La barra se llena hasta 50% como maximo (escala comprimida para no saturar)
-                                $barWidth = $p['stock_minimo'] > 0 ? min(100, ($p['stock'] / $p['stock_minimo']) * 50) : 100;
-                            }
-                        ?>
-                            <!-- Fila del producto con atributos data-* para el JavaScript -->
-                            <!-- data-id: ID del producto, data-nombre: nombre para mostrar en confirmaciones -->
-                            <tr data-id="<?php echo $p['id']; ?>" data-nombre="<?php echo htmlspecialchars($p['nombre']); ?>" style="border-bottom:1px solid var(--border-light);transition:background 0.15s;">
-
-                                <!-- ---------------------------------------------------------------- -->
-                                <!-- COLUMNA 1: NOMBRE DEL PRODUCTO Y CATEGORIA -->
-                                <!-- Muestra icono circular, nombre y categoria -->
-                                <!-- ---------------------------------------------------------------- -->
-                                <td style="padding:0.85rem 1rem;">
-                                    <div style="display:flex;align-items:center;gap:0.75rem;">
-                                        <!-- Icono circular con el color de fondo segun el estado del producto -->
-                                        <div style="width:38px;height:38px;border-radius:8px;background:<?php echo $iconBg; ?>;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                            <!-- Icono de Material IWords segun estado (block, warning, check_circle) -->
-                                            <i class="material-icons" style="color:<?php echo $iconColor; ?>;font-size:1.2rem;"><?php echo $icon; ?></i>
-                                        </div>
-                                        <div>
-                                            <!-- Nombre del producto escapado con htmlspecialchars para evitar XSS -->
-                                            <div style="font-weight:600;color:var(--text);font-size:0.9rem;"><?php echo htmlspecialchars($p['nombre']); ?></div>
-                                            <!-- Categoria del producto (o "Sin categoria" si no tiene) -->
-                                            <span style="font-size:0.75rem;color:var(--text-muted);"><?php echo htmlspecialchars($p['categoria'] ?? 'Sin categoría'); ?></span>
-                                        </div>
-                                    </div>
-                                </td>
-
-                                <!-- ---------------------------------------------------------------- -->
-                                <!-- COLUMNA 2: CODIGO / ID DEL PRODUCTO -->
-                                <!-- Muestra el codigo unico con prefijo # -->
-                                <!-- ---------------------------------------------------------------- -->
-                                <td style="padding:0.85rem 1rem;color:var(--text-muted);font-size:0.85rem;">#<?php echo htmlspecialchars($p['codigo']); ?></td>
-
-                                <!-- ---------------------------------------------------------------- -->
-                                <!-- COLUMNA 3: PRECIO DE VENTA -->
-                                <!-- Muestra el precio formateado con 2 decimales y simbolo $ -->
-                                <!-- ---------------------------------------------------------------- -->
-                                <td style="padding:0.85rem 1rem;font-weight:600;font-size:0.9rem;">$<?php echo number_format($p['precio_venta'], 2); ?></td>
-
-                                <!-- ---------------------------------------------------------------- -->
-                                <!-- COLUMNA 4: STOCK CON BARRA DE PROGRESO -->
-                                <!-- Muestra el numero de stock, el minimo y una barra visual -->
-                                <!-- ---------------------------------------------------------------- -->
-                                <td style="padding:0.85rem 1rem;">
-                                    <div style="display:flex;flex-direction:column;gap:0.25rem;min-width:80px;">
-                                        <!-- Fila con el numero de stock y el minimo -->
-                                        <div style="display:flex;justify-content:space-between;font-size:0.85rem;">
-                                            <!-- Stock actual (color segun estado) -->
-                                            <span style="font-weight:700;color:<?php echo $stockColor; ?>;"><?php echo $p['stock']; ?></span>
-                                            <!-- Stock minimo en gris -->
-                                            <span style="color:var(--text-muted);font-size:0.7rem;">mín: <?php echo $p['stock_minimo']; ?></span>
-                                        </div>
-                                        <!-- Barra de progreso visual del stock -->
-                                        <div style="width:100%;height:5px;background:var(--border-light);border-radius:4px;overflow:hidden;">
-                                            <!-- Relleno de la barra con ancho y color segun estado -->
-                                            <div style="width:<?php echo $barWidth; ?>%;height:100%;background:<?php echo $barClass; ?>;border-radius:4px;"></div>
-                                        </div>
-                                    </div>
-                                </td>
-
-                                <!-- ---------------------------------------------------------------- -->
-                                <!-- COLUMNA 5: BADGE DE ESTADO -->
-                                <!-- Muestra un badge de color con icono y texto (Sin stock / Critico / OK) -->
-                                <!-- ---------------------------------------------------------------- -->
-                                <td style="padding:0.85rem 1rem;">
-                                    <span style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.2rem 0.6rem;border-radius:4px;font-size:0.75rem;font-weight:600;<?php echo $badgeClass; ?>">
-                                        <!-- Icono del estado -->
-                                        <i class="material-icons" style="font-size:0.85rem;"><?php echo $icon; ?></i> <?php echo $estado; ?>
-                                    </span>
-                                </td>
-
-                                <!-- ---------------------------------------------------------------- -->
-                                <!-- COLUMNA 6: BOTONES DE ACCION -->
-                                <!-- Botones de editar (indigo) y eliminar (rojo) con tooltips -->
-                                <!-- ---------------------------------------------------------------- -->
-                                <td style="padding:0.85rem 1rem;text-align:right;white-space:nowrap;">
-                                    <!-- Boton: Editar producto (indigo, con tooltip "Editar") -->
-                                    <button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar" data-id="<?php echo $p['id']; ?>" data-position="left" data-tooltip="Editar"><i class="material-icons">edit</i></button>
-                                    <!-- Boton: Eliminar producto (rojo, con tooltip "Eliminar") -->
-                                    <button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar" data-id="<?php echo $p['id']; ?>" data-nombre="<?php echo htmlspecialchars($p['nombre']); ?>" data-position="left" data-tooltip="Eliminar"><i class="material-icons">delete</i></button>
-                                </td>
-
-                            </tr>
-                        <?php
-                        // Fin del bucle foreach
-                        endforeach; ?>
-                    <?php
-                    // Fin del condicional if/else
-                    endif; ?>
-
+                    <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">Cargando productos...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -454,9 +286,9 @@
                     <input type="number" name="costo_compra" id="producto-costo" min="0" max="99999999.99" step="0.01" value="0" data-validate="moneda">
                     <label for="producto-costo">Costo de Compra ($)</label>
                 </div>
-                <!-- Campo: Precio de venta (obligatorio, numero decimal) -->
+                <!-- Campo: Precio de venta (obligatorio, minimo 0.10, numero decimal) -->
                 <div class="input-field col s12 m6">
-                    <input type="number" name="precio_venta" id="producto-precio" min="0.01" max="99999999.99" step="0.01" value="0" required data-validate="moneda">
+                    <input type="number" name="precio_venta" id="producto-precio" min="0.10" max="99999999.99" step="0.01" value="0" required data-validate="moneda" data-msg-min="El valor mínimo permitido es 0.10.">
                     <label for="producto-precio">Precio de Venta ($)</label>
                 </div>
             </div>

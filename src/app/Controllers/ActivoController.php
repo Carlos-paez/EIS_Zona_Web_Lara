@@ -34,6 +34,7 @@ class ActivoController extends BaseController
 
         try {
             match ($action) {
+                'dt'         => $this->setDataTable(),
                 'listar'     => $this->setListar(),
                 'detalle'    => $this->setDetalle(),
                 'crear'      => $this->setCrear(),
@@ -60,6 +61,12 @@ class ActivoController extends BaseController
             Logger::error($e, 'Activos');
             $this->jsonFallo('Ocurrió un error interno. Intenta de nuevo.');
         }
+    }
+
+    /** Activos paginados para DataTables (server-side). */
+    private function setDataTable(): void
+    {
+        $this->jsonDatos($this->getModel()->listarDataTable($this->tablaDatos()));
     }
 
     private function setListar(): void

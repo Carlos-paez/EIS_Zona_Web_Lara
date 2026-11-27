@@ -19,6 +19,7 @@ class ProveedorController extends BaseController
 
         try {
             match ($action) {
+                'dt'             => $this->setDataTable(),
                 'listar'         => $this->setListar(),
                 'kpis'           => $this->setKpis(),
                 'detalle'        => $this->setDetalle(),
@@ -44,6 +45,12 @@ class ProveedorController extends BaseController
             Logger::error($e, 'Proveedores (solicitudes)');
             $this->jsonError('Ocurrió un error interno. Intenta de nuevo.', null, 500);
         }
+    }
+
+    /** Órdenes paginadas para DataTables (server-side). */
+    private function setDataTable(): void
+    {
+        $this->jsonSuccess($this->getModel()->listarDataTable($this->tablaDatos()));
     }
 
     private function setListar(): void
@@ -97,8 +104,8 @@ class ProveedorController extends BaseController
         $porEstado = $this->seguro(fn() => $model->contarPorEstado(), []);
         $kpis      = $this->calcularKpis($porEstado);
 
+        // Las órdenes se sirven paginadas desde ?action=dt.
         return [
-            'ordenes'     => $this->seguro(fn() => $model->obtenerOrdenes(), []),
             'kpis'        => $porEstado,
             'total'       => $kpis['total'],
             'proveedores' => $this->seguro(fn() => $model->obtenerProveedores(), []),

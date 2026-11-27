@@ -23,51 +23,10 @@ $(function () {
 
     // ================================================================
     // FUNCIÓN: refrescarTabla()
-    // PROPÓSITO: Recarga la tabla de proveedores desde el servidor.
+    // PROPÓSITO: Recarga la tabla server-side de proveedores.
     // ================================================================
     function refrescarTabla() {
-        EIS.ajax.get(API + 'listar', {
-            showServerError: false,
-            onSuccess: function (r) {
-            var tbody = $('#tabla-proveedores tbody');
-            tbody.empty();
-
-            if (!r.data || r.data.length === 0) {
-                tbody.html(EIS.filaVacia(5, 'store', 'No hay proveedores registrados'));
-                EIS.datatableRefresh('#tabla-proveedores');
-                return;
-            }
-
-            $.each(r.data, function (i, p) {
-                var inits = (p.nombre || '?').substring(0, 2).toUpperCase();
-                var row = '<tr data-id="' + p.id + '" data-nombre="' + $('<span>').text(p.nombre).html() + '">';
-
-                // Columna 1: Avatar + Nombre
-                row += '<td style="padding:0.75rem 1rem;"><div style="display:flex;align-items:center;gap:0.75rem;"><div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1565c0,#42a5f5);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:700;font-size:0.8rem;">' + inits + '</div><div><div style="font-weight:600;font-size:0.9rem;">' + $('<span>').text(p.nombre).html() + '</div></div></div></td>';
-
-                // Columna 2: RIF
-                row += '<td style="padding:0.75rem 1rem;color:var(--text-muted);font-size:0.85rem;">' + $('<span>').text(p.rif || '-').html() + '</td>';
-
-                // Columna 3: Email
-                row += '<td style="padding:0.75rem 1rem;font-size:0.85rem;">' + $('<span>').text(p.email || '-').html() + '</td>';
-
-                // Columna 4: Teléfono
-                row += '<td style="padding:0.75rem 1rem;font-size:0.85rem;">' + $('<span>').text(p.telefono || '-').html() + '</td>';
-
-                // Columna 5: Acciones
-                row += '<td style="padding:0.75rem 1rem;text-align:right;white-space:nowrap;">';
-                row += '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-proveedor" data-id="' + p.id + '" data-position="left" data-tooltip="Editar proveedor"><i class="material-icons">edit</i></button>';
-                row += '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-proveedor" data-id="' + p.id + '" data-nombre="' + $('<span>').text(p.nombre).html() + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
-                row += '</td></tr>';
-
-                tbody.append(row);
-            });
-
-            $('.tooltipped').tooltip();
-            EIS.datatableRefresh('#tabla-proveedores');
-            },
-            errorMessage: 'No se pudieron cargar los proveedores. Intenta de nuevo.'
-        });
+        EIS.datatableReload('#tabla-proveedores');
     }
 
     // ================================================================
@@ -166,8 +125,33 @@ $(function () {
     // ================================================================
     // INICIALIZACIÓN
     // ================================================================
-    refrescarTabla();
     $('.modal').modal();
     $('.tooltipped').tooltip();
-    EIS.datatable('#tabla-proveedores');
+
+    EIS.datatableServer('#tabla-proveedores', {
+        url: API + 'dt',
+        columns: [
+            { data: 'nombre', render: function (d, type, p) {
+                var inits = $('<span>').text((p.nombre || '?').substring(0, 2).toUpperCase()).html();
+                return '<div style="display:flex;align-items:center;gap:0.75rem;">'
+                    + '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1565c0,#42a5f5);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:700;font-size:0.8rem;">' + inits + '</div>'
+                    + '<div><div style="font-weight:600;font-size:0.9rem;">' + $('<span>').text(p.nombre || '').html() + '</div></div></div>';
+            } },
+            { data: 'rif', render: function (d) { return $('<span>').text(d || '-').html(); } },
+            { data: 'email', render: function (d) { return $('<span>').text(d || '-').html(); } },
+            { data: 'telefono', render: function (d) { return $('<span>').text(d || '-').html(); } },
+            { data: null, orderable: false, searchable: false, render: function (d, type, p) {
+                var nombre = $('<span>').text(p.nombre || '').html();
+                return '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-proveedor" data-id="' + p.id + '" data-position="left" data-tooltip="Editar proveedor"><i class="material-icons">edit</i></button>'
+                    + '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-proveedor" data-id="' + p.id + '" data-nombre="' + nombre + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
+            } }
+        ],
+        createdRow: function (row, p) {
+            $(row).attr('data-id', p.id).attr('data-nombre', $('<span>').text(p.nombre || '').html());
+        },
+        drawCallback: function () {
+            var info = this.api().page.info();
+            $('.result-count').text(info.recordsDisplay + ' resultados');
+        }
+    });
 });

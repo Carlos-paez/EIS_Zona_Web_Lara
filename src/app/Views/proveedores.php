@@ -111,7 +111,7 @@
                 <i class="material-icons" style="color:var(--primary);">request_quote</i> Solicitudes de Compra
             </span>
             <!-- Cantidad de resultados encontrados -->
-            <span class="result-count" style="color:var(--text-muted);font-size:0.85rem;"><?php echo count($ordenes); ?> resultados</span>
+            <span class="result-count" style="color:var(--text-muted);font-size:0.85rem;"><?php echo $total; ?> resultados</span>
         </div>
 
         <!-- Contenedor con scroll horizontal para la tabla -->
@@ -132,73 +132,16 @@
                         <th style="padding:0.75rem 1rem;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:700;border-bottom:2px solid var(--border);text-align:right;">Acción</th>
                     </tr>
                 </thead>
+                <!-- Las solicitudes se cargan paginadas desde ?action=dt -->
                 <tbody>
-                    <!-- Si no hay órdenes, muestra un mensaje de tabla vacía -->
-                    <?php if (empty($ordenes)): ?>
-                    <tr>
-                        <!-- Celda única que ocupa las 6 columnas -->
-                        <td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">
-                            <!-- Icono grande indicando que no hay datos -->
-                            <i class="material-icons" style="font-size:2.5rem;display:block;margin-bottom:0.5rem;">request_quote</i>
-                            No hay solicitudes registradas
-                        </td>
-                    </tr>
-                    <?php else: ?>
-                    <!-- Itera sobre cada orden de compra -->
-                    <?php foreach ($ordenes as $o):
-                        // Color por defecto del badge de estado
-                        $color = 'grey';
-                        // Toma el estado o asigna "Sin estado" si está vacío
-                        $estado = $o['estado'] ?? 'Sin estado';
-                        // Convierte el estado a minúsculas para comparar
-                        $e = strtolower($estado);
-                        // Asigna color naranja si contiene "pend" (pendiente)
-                        if (str_contains($e, 'pend')) $color = 'orange';
-                        // Asigna color verde si contiene "recib" (recibida)
-                        elseif (str_contains($e, 'recib')) $color = 'green';
-                        // Asigna color rojo si contiene "cancel" (cancelada)
-                        elseif (str_contains($e, 'cancel')) $color = 'red';
-                    ?>
-                    <!-- Fila con data-atributos para identificación, borde inferior sutil -->
-                    <tr data-id="<?php echo $o['id']; ?>" data-numero="<?php echo htmlspecialchars($o['numero_de_orden']); ?>" style="border-bottom:1px solid var(--border-light);transition:background 0.15s;">
-                        <!-- Número de orden en negrita -->
-                        <td style="padding:0.75rem 1rem;"><strong>#<?php echo htmlspecialchars($o['numero_de_orden']); ?></strong></td>
-                        <!-- Columna del proveedor con avatar circular -->
-                        <td style="padding:0.75rem 1rem;">
-                            <div style="display:flex;align-items:center;gap:0.75rem;">
-                                <!-- Avatar con las iniciales del proveedor (gradiente azul) -->
-                                <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1565c0,#42a5f5);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:700;font-size:0.8rem;"><?php echo strtoupper(substr($o['proveedor_nombre'] ?? '?', 0, 2)); ?></div>
-                                <div>
-                                    <!-- Nombre del proveedor -->
-                                    <div style="font-weight:600;font-size:0.9rem;"><?php echo htmlspecialchars($o['proveedor_nombre'] ?? 'Sin proveedor'); ?></div>
-                                </div>
-                            </div>
-                        </td>
-                        <!-- RIF del proveedor -->
-                        <td style="padding:0.75rem 1rem;color:var(--text-muted);font-size:0.85rem;"><?php echo htmlspecialchars($o['rif'] ?? '-'); ?></td>
-                        <!-- Fecha de la orden -->
-                        <td style="padding:0.75rem 1rem;font-size:0.85rem;"><?php echo htmlspecialchars($o['fecha']); ?></td>
-                        <!-- Badge de estado con color dinámico -->
-                        <td style="padding:0.75rem 1rem;"><span class="new badge <?php echo $color; ?>" data-badge-caption=""><?php echo htmlspecialchars($estado); ?></span></td>
-                        <!-- Botones de acción: editar, ver detalle, eliminar -->
-                        <td style="padding:0.75rem 1rem;text-align:right;white-space:nowrap;">
-                            <!-- Botón flotante para editar la orden -->
-                            <button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-orden" data-id="<?php echo $o['id']; ?>" data-position="left" data-tooltip="Editar solicitud"><i class="material-icons">edit</i></button>
-                            <!-- Botón flotante para ver detalles de la orden -->
-                            <button class="btn-floating waves-effect waves-light grey tooltipped btn-ver-orden" data-id="<?php echo $o['id']; ?>" data-position="left" data-tooltip="Ver detalles" style="margin-left:4px;"><i class="material-icons">visibility</i></button>
-                            <!-- Botón flotante para eliminar la orden -->
-                            <button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-orden" data-id="<?php echo $o['id']; ?>" data-numero="<?php echo htmlspecialchars($o['numero_de_orden']); ?>" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                    <?php endif; ?>
+                    <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">Cargando solicitudes...</td></tr>
                 </tbody>
             </table>
         </div>
 
         <!-- Pie de la tabla con contador de resultados -->
         <div style="padding:0.85rem 1.25rem;border-top:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
-            <span class="result-count" style="color:var(--text-muted);font-size:0.85rem;"><?php echo count($ordenes); ?> resultados</span>
+            <span class="result-count" style="color:var(--text-muted);font-size:0.85rem;"><?php echo $total; ?> resultados</span>
         </div>
     </div>
 </div>

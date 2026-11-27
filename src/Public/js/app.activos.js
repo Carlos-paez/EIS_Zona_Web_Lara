@@ -15,50 +15,9 @@ $(function () {
         });
     }
 
+    // La tabla es server-side: el servidor envía solo la página visible.
     function refrescarTabla() {
-        EIS.ajax.get(API + 'listar', {
-            showServerError: false,
-            onSuccess: function (r) {
-            var tbody = $('#tabla-activos tbody');
-            tbody.empty();
-
-            if (!r.data || r.data.length === 0) {
-                tbody.html(EIS.filaVacia(5, 'devices_other', 'No hay activos registrados'));
-                EIS.datatableRefresh('#tabla-activos');
-                return;
-            }
-
-            $.each(r.data, function (i, a) {
-                var estado = a.estado === 'ocupada'
-                    ? '<span class="new badge orange" data-badge-caption="">Ocupada</span>'
-                    : '<span class="new badge green" data-badge-caption="">Activo</span>';
-                if (a.activa == 0) {
-                    estado = '<span class="new badge red" data-badge-caption="">Inactivo</span>';
-                }
-
-                var row = '<tr data-id="' + a.id + '">';
-
-                row += '<td style="padding:0.75rem 1rem;font-size:0.9rem;font-weight:600;">' + $('<span>').text(a.marca).html() + '</td>';
-
-                row += '<td style="padding:0.75rem 1rem;font-size:0.85rem;">' + $('<span>').text(a.descripcion || '-').html() + '</td>';
-
-                row += '<td style="padding:0.75rem 1rem;font-size:0.85rem;">' + $('<span>').text(a.nombre_tipo || '-').html() + '</td>';
-
-                row += '<td style="padding:0.75rem 1rem;">' + estado + '</td>';
-
-                row += '<td style="padding:0.75rem 1rem;text-align:right;white-space:nowrap;">';
-                row += '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-activo" data-id="' + a.id + '" data-position="left" data-tooltip="Editar activo"><i class="material-icons">edit</i></button>';
-                row += '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-activo" data-id="' + a.id + '" data-nombre="' + $('<span>').text(a.marca + ' ' + (a.descripcion || '')).html() + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
-                row += '</td></tr>';
-
-                tbody.append(row);
-            });
-
-            $('.tooltipped').tooltip();
-            EIS.datatableRefresh('#tabla-activos');
-            },
-            errorMessage: 'No se pudieron cargar los activos. Intenta de nuevo.'
-        });
+        EIS.datatableReload('#tabla-activos');
     }
 
     function aplicarFiltro() {
@@ -146,20 +105,44 @@ $(function () {
         EIS.datatableWireSearch('#tabla-activos', '#searchActivo');
     } else {
         $('#searchActivo').on('keyup', debounce(function () { aplicarFiltro(); }, 300));
-        $('#filterTipo').on('change', function () { aplicarFiltro(); });
     }
     if (window.EIS && EIS.datatableWireColumnFilter && $('#filterTipo').length) {
-        $('#filterTipo').off('change.dt').on('change.dt', function () {
-            var dt = $('#tabla-activos').DataTable();
-            if (!dt) return;
-            dt.column(2).search($(this).val() || '', false, false).draw();
-        });
+        EIS.datatableWireColumnFilter('#tabla-activos', '#filterTipo', 2);
+    } else {
+        $('#filterTipo').on('change', function () { aplicarFiltro(); });
     }
 
     refrescarKPI();
-    refrescarTabla();
     $('.modal').modal();
     $('.tooltipped').tooltip();
     M.FormSelect.init($('#filterTipo'));
-    EIS.datatable('#tabla-activos');
+
+    EIS.datatableServer('#tabla-activos', {
+        url: API + 'dt',
+        columns: [
+            { data: 'marca', render: function (d) { return $('<span>').text(d || '').html(); } },
+            { data: 'descripcion', render: function (d) { return $('<span>').text(d || '-').html(); } },
+            { data: 'nombre_tipo', render: function (d) { return $('<span>').text(d || '-').html(); } },
+            { data: null, orderable: false, searchable: false, render: function (d, type, a) {
+                if (a.activa == 0) {
+                    return '<span class="new badge red" data-badge-caption="">Inactivo</span>';
+                }
+                return a.estado === 'ocupada'
+                    ? '<span class="new badge orange" data-badge-caption="">Ocupada</span>'
+                    : '<span class="new badge green" data-badge-caption="">Activo</span>';
+            } },
+            { data: null, orderable: false, searchable: false, render: function (d, type, a) {
+                var nombre = $('<span>').text((a.marca || '') + ' ' + (a.descripcion || '')).html();
+                return '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-activo" data-id="' + a.id + '" data-position="left" data-tooltip="Editar activo"><i class="material-icons">edit</i></button>'
+                    + '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-activo" data-id="' + a.id + '" data-nombre="' + nombre + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
+            } }
+        ],
+        createdRow: function (row, a) {
+            $(row).attr('data-id', a.id);
+        },
+        drawCallback: function () {
+            var info = this.api().page.info();
+            $('.result-count').text(info.recordsDisplay + ' resultados');
+        }
+    });
 });

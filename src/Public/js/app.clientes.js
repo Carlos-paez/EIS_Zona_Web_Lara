@@ -11,44 +11,9 @@ $(function () {
         });
     }
 
+    // La tabla es server-side: el servidor envía solo la página visible.
     function refrescarTabla() {
-        EIS.ajax.get(API + 'listar', {
-            showServerError: false,
-            onSuccess: function (r) {
-            var tbody = $('#tabla-clientes tbody');
-            tbody.empty();
-
-            if (!r.data || r.data.length === 0) {
-                tbody.html(EIS.filaVacia(5, 'badge', 'No hay clientes registrados'));
-                EIS.datatableRefresh('#tabla-clientes');
-                return;
-            }
-
-            $.each(r.data, function (i, c) {
-                var inits = ((c.nombre || '?')[0] + (c.apellido || '?')[0]).toUpperCase();
-                var row = '<tr data-id="' + c.id + '">';
-
-                row += '<td style="padding:0.75rem 1rem;font-size:0.85rem;font-weight:600;color:var(--text-muted);">' + $('<span>').text(c.cedula).html() + '</td>';
-
-                row += '<td style="padding:0.75rem 1rem;"><div style="display:flex;align-items:center;gap:0.75rem;"><div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1565c0,#42a5f5);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:700;font-size:0.8rem;">' + inits + '</div><div><div style="font-weight:600;font-size:0.9rem;">' + $('<span>').text(c.nombre).html() + ' ' + $('<span>').text(c.apellido).html() + '</div></div></div></td>';
-
-                row += '<td style="padding:0.75rem 1rem;font-size:0.85rem;">' + $('<span>').text(c.direccion || '-').html() + '</td>';
-
-                row += '<td style="padding:0.75rem 1rem;font-size:0.85rem;">' + $('<span>').text(c.telefono || '-').html() + '</td>';
-
-                row += '<td style="padding:0.75rem 1rem;text-align:right;white-space:nowrap;">';
-                row += '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-cliente" data-id="' + c.id + '" data-position="left" data-tooltip="Editar cliente"><i class="material-icons">edit</i></button>';
-                row += '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-cliente" data-id="' + c.id + '" data-nombre="' + $('<span>').text(c.nombre + ' ' + c.apellido).html() + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
-                row += '</td></tr>';
-
-                tbody.append(row);
-            });
-
-            $('.tooltipped').tooltip();
-            EIS.datatableRefresh('#tabla-clientes');
-            },
-            errorMessage: 'No se pudieron cargar los clientes. Intenta de nuevo.'
-        });
+        EIS.datatableReload('#tabla-clientes');
     }
 
     function aplicarFiltro() {
@@ -132,8 +97,27 @@ $(function () {
         $('#searchCliente').on('keyup', debounce(function () { aplicarFiltro(); }, 300));
     }
 
-    refrescarTabla();
+    EIS.datatableServer('#tabla-clientes', {
+        url: API + 'dt',
+        columns: [
+            { data: 'cedula', render: function (d) { return $('<span>').text(d || '').html(); } },
+            { data: null, render: function (d, type, c) {
+                var inits = $('<span>').text(((c.nombre || '?')[0] + (c.apellido || '?')[0]).toUpperCase()).html();
+                return '<div style="display:flex;align-items:center;gap:0.75rem;">'
+                    + '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1565c0,#42a5f5);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:700;font-size:0.8rem;">' + inits + '</div>'
+                    + '<div><div style="font-weight:600;font-size:0.9rem;">' + $('<span>').text(c.nombre || '').html() + ' ' + $('<span>').text(c.apellido || '').html() + '</div></div></div>';
+            } },
+            { data: 'direccion', render: function (d) { return $('<span>').text(d || '-').html(); } },
+            { data: 'telefono', render: function (d) { return $('<span>').text(d || '-').html(); } },
+            { data: null, orderable: false, searchable: false, render: function (d, type, c) {
+                return '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-cliente" data-id="' + c.id + '" data-position="left" data-tooltip="Editar cliente"><i class="material-icons">edit</i></button>'
+                    + '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-cliente" data-id="' + c.id + '" data-nombre="' + $('<span>').text((c.nombre || '') + ' ' + (c.apellido || '')).html() + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
+            } }
+        ],
+        createdRow: function (row, c) {
+            $(row).attr('data-id', c.id);
+        }
+    });
     $('.modal').modal();
     $('.tooltipped').tooltip();
-    EIS.datatable('#tabla-clientes');
 });

@@ -3,189 +3,592 @@
 namespace App\Core;
 
 /**
- * Generador mínimo de PDF válido en PHP puro (sin librerías externas).
+ * Generador de PDF en PHP puro (sin librerías externas).
  *
- * Produce un PDF con texto y una tabla sencilla, con soporte básico para
- * caracteres Latin-1 y numeración de páginas. Es suficiente para reportes
- * de negocio simples.
+ * Produce documentos A4 con identidad visual del sistema: cabecera corporativa,
+ * resumen ejecutivo, tablas con encabezado repetido por página, filas en cebra,
+ * alineación numérica y pie con paginación "Página X de Y".
  *
  * Coordenadas lógicas: origen arriba-izquierda, medidas en milímetros.
- * Internamente se traducen a las coordenadas ascendentes del PDF.
+ * Internamente se translate a las coordenadas ascendentes del PDF.
+ * Los tamaños de fuente se expresan en puntos (11 = 11 pt).
  */
 class PdfBuilder
 {
-    private float $pageWidth;
-    private float $pageHeight;
-    private float $marginLeft;
-    private float $marginTop;
+    private const UNITS = 0.352778; // 1 punto = 0.352778 mm aprox.
+
+    private const PRIMARY      = '#3949AB';
+    private const PRIMARY_DARK = '#283593';
+    private const ACCENT       = '#7C4DFF';
+    private const TINTA        = '#20263A';
+    private const MUTED        = '#6B7280';
+    private const LINEA        = '#D9DEEA';
+    private const FONDO        = '#F4F6FC';
+    private const CEBRA        = '#FAFBFE';
+    private const BLANCO       = '#FFFFFF';
+    private const CLARO        = '#E4E9FF';
+
+    private float $pageWidth  = 210;
+    private float $pageHeight = 297;
+    private float $marginLeft = 16;
+    private float $marginTop  = 36;
     private float $maxWidth;
     private float $cursorY;
-    private float $fontSize;
+    private float $fontSize = 9.5;
 
-    /** @var string[] Contenido (stream) por página. */
+    /** @var string[] Stream del cuerpo de cada página (sin cabecera ni pie). */
     private array $pages;
 
-    private const UNITS = 0.352778; // 1 punto = 0.352778 mm aprox.
+    private string $titulo = '';
+    private string $subtitulo = '';
+    private string $periodo = '';
+    private string $generado = '';
+
+    /** @var array{columnas:array,anchos:array,alineaciones:array}|null */
+    private ?array $tablaActual = null;
 
     public function __construct()
     {
-        $this->pageWidth  = 210;
-        $this->pageHeight = 297;
-        $this->marginLeft = 15;
-        $this->marginTop  = 20;
-        $this->maxWidth   = $this->pageWidth - $this->marginLeft * 2;
-        $this->cursorY    = $this->marginTop;
-        $this->fontSize   = 11;
-        $this->pages      = ['']; // contenido de la página actual es el último elemento
+        $this->maxWidth = $this->pageWidth - $this->marginLeft * 2;
+        $this->cursorY  = $this->marginTop;
+        $this->generado = date('d/m/Y H:i');
+        $this->pages    = [''];
+    }
+
+    public function setTitulo(string $titulo): void
+    {
+        $this->titulo = trim($titulo);
+    }
+
+    public function setSubtitulo(string $subtitulo): void
+    {
+        $this->subtitulo = trim($subtitulo);
+    }
+
+    public function setPeriodo(string $desde, string $hasta = ''): void
+    {
+        $desde = trim($desde);
+        $hasta = trim($hasta);
+        $this->periodo = ($desde === '' && $hasta === '')
+            ? ''
+            : trim('Periodo: ' . $desde . ($hasta !== '' && $hasta !== $desde ? ' al ' . $hasta : ''));
+    }
+
+    public function setGenerado(string $generado): void
+    {
+        $this->generado = trim($generado);
     }
 
     /**
      * Añade una línea de texto.
      *
      * @param string $texto
-     * @param float  $size
+     * @param float  $size       Tamaño en puntos.
      * @param bool   $bold
+     * @param string $alineacion I (izquierda), D (derecha) o C (centrada).
+     * @param string $color      Color hexadecimal.
      */
-    public function addText(string $texto, float $size = 11, bool $bold = false): void
-    {
-        $this->fontSize = $size;
-        $alto = $size * 0.55 + 3;
-        if ($this->cursorY + $alto > $this->pageHeight - 25) {
-            $this->newPage();
-        }
+    public function addText(
+        string $texto,
+        float $size = 11,
+        bool $bold = false,
+        string $alineacion = 'I',
+        string $color = self::TINTA
+    ): void {
+        $size = max(5.0, min(28.0, $size));
+        $alto = $size * self::UNITS * 1.5;
+        $this->asegurarEspacio($alto);
 
-        // y ascendente del PDF para una línea lógica "cursorY" (desde arriba)
-        $py = $this->pageHeight - $this->cursorY;
-        $this->c(sprintf(
-            "BT /F%d %s Tf %s Td (%s) Tj ET\n",
-            $bold ? 2 : 1,
-            $this->num($size * self::UNITS),
-            $this->num($this->marginLeft) . ' ' . $this->num($py),
-            $this->escape((string)$texto)
-        ));
+        $x = $this->xParaTexto($texto, $size, $alineacion);
+        $y = $this->cursorY + $size * self::UNITS * 0.9;
+        $this->c($this->textoCmd($texto, $x, $y, $size, $bold, $color));
+        $this->cursorY += $alto;
+    }
+
+    public function addEspacio(float $alto = 3): void
+    {
+        $this->asegurarEspacio($alto);
         $this->cursorY += $alto;
     }
 
     /**
-     * Añade una tabla simple con encabezado y filas.
+     * Bloque de métricas: una fila de hasta tres tarjetas por línea.
+     *
+     * @param array<string,mixed> $items
+     */
+    public function addResumen(array $items): void
+    {
+        $items = array_filter($items, static fn($v) => $v !== null && $v !== '');
+        if ($items === []) {
+            return;
+        }
+
+        $this->addText('RESUMEN EJECUTIVO', 8, true, 'I', self::MUTED);
+        $this->addEspacio(1.5);
+
+        $porFila = 3;
+        $gap     = 3;
+        $alto    = 19;
+        $chunks  = array_chunk($items, $porFila, true);
+
+        foreach ($chunks as $chunk) {
+            $this->asegurarEspacio($alto + $gap);
+
+            $n = count($chunk);
+            $anchoFila = ($this->maxWidth - $gap * ($n - 1)) / $n;
+            $x = $this->marginLeft;
+            foreach ($chunk as $clave => $valor) {
+                $top = $this->cursorY;
+                $this->c($this->cajaCmd($x, $top, $anchoFila, $alto, self::FONDO, self::LINEA, 0.2));
+                $this->c($this->cajaCmd($x, $top, $anchoFila, 1.1, self::PRIMARY));
+
+                $label = $this->etiquetaResumen((string)$clave);
+                $label = $this->recortar($label, $anchoFila - 5, 7.5);
+                $this->c($this->textoCmd($label, $x + 2.6, $top + 6.2, 7.5, true, self::MUTED));
+
+                $valorTexto = $this->formatearResumen((string)$clave, $valor);
+                $valorTexto = $this->recortar($valorTexto, $anchoFila - 5, 13);
+                $this->c($this->textoCmd($valorTexto, $x + 2.6, $top + 13.6, 13, true, self::PRIMARY_DARK));
+
+                $x += $anchoFila + $gap;
+            }
+            $this->cursorY += $alto + $gap;
+        }
+
+        $this->addEspacio(2);
+    }
+
+    /**
+     * Nota al pie del contenido, separada por una línea sutil.
+     */
+    public function addNota(string $texto): void
+    {
+        if (trim($texto) === '') {
+            return;
+        }
+        $this->asegurarEspacio(10);
+        $this->c($this->lineaCmd($this->marginLeft, $this->cursorY, $this->maxWidth, self::LINEA, 0.25));
+        $this->cursorY += 2.5;
+
+        $size = 7.5;
+        $lineas = $this->envolverPorAncho($texto, $this->maxWidth, $size, 3);
+        foreach ($lineas as $linea) {
+            $this->asegurarEspacio($size * self::UNITS * 1.4);
+            $this->c($this->textoCmd($linea, $this->marginLeft, $this->cursorY + $size * self::UNITS * 0.9, $size, false, self::MUTED));
+            $this->cursorY += $size * self::UNITS * 1.4;
+        }
+    }
+
+    /**
+     * Estado vacío con aspecto de tarjeta, para que el PDF nunca quede en blanco.
+     */
+    public function addMensajeVacio(string $mensaje = 'No se encontraron registros para los criterios seleccionados.'): void
+    {
+        $alto = 24;
+        $this->asegurarEspacio($alto + 2);
+        $top = $this->cursorY;
+        $this->c($this->cajaCmd($this->marginLeft, $top, $this->maxWidth, $alto, self::FONDO, self::LINEA, 0.25));
+        $this->c($this->cajaCmd($this->marginLeft, $top, 1.2, $alto, self::ACCENT));
+
+        $texto = $this->recortar($mensaje, $this->maxWidth - 12, 10);
+        $this->c($this->textoCmd(
+            $texto,
+            $this->marginLeft + ($this->maxWidth - $this->anchoTexto($texto, 10)) / 2,
+            $top + 14,
+            10,
+            false,
+            self::MUTED
+        ));
+        $this->cursorY += $alto + 2;
+    }
+
+    /**
+     * Añade una tabla con encabezado corporativo y filas alternadas.
      *
      * @param array $columnas
      * @param array $filas
      */
     public function addTable(array $columnas, array $filas): void
     {
-        $columnasPlanas = array_values($columnas);
-        $filasPlanas = [];
-        foreach ($filas as $fila) {
-            $filasPlanas[] = Exporter::filaPlana($fila);
-        }
-
-        $countCols = count($columnasPlanas);
-        if ($countCols === 0) {
+        $columnas = array_values($columnas);
+        if ($columnas === []) {
             return;
         }
 
-        $pesos = array_fill(0, $countCols, 1);
-        foreach ($columnasPlanas as $i => $col) {
-            $pesos[$i] = max(1, mb_strlen((string)$col));
+        $planas = [];
+        foreach ($filas as $fila) {
+            $plana = Exporter::filaPlana((array)$fila);
+            $planas[] = array_slice(array_pad($plana, count($columnas), ''), 0, count($columnas));
         }
-        foreach ($filasPlanas as $fila) {
-            foreach ($fila as $i => $valor) {
-                if (!isset($pesos[$i])) {
-                    $pesos[$i] = 1;
-                }
-                $len = mb_strlen((string)$valor);
-                if ($len > $pesos[$i]) {
-                    $pesos[$i] = $len;
-                }
+
+        $anchos = $this->calcularAnchos($columnas, $planas);
+        $this->tablaActual = [
+            'columnas'     => $columnas,
+            'anchos'       => $anchos,
+            'alineaciones' => $this->detectarAlineaciones($planas, count($columnas)),
+        ];
+
+        $this->dibujarEncabezadoTabla();
+        foreach ($planas as $indice => $fila) {
+            $this->dibujarFilaTabla($fila, $indice);
+        }
+
+        $this->tablaActual = null;
+        $this->cursorY += 3;
+    }
+
+    // -----------------------------------------------------------------
+    // Tabla
+    // -----------------------------------------------------------------
+
+    private function dibujarEncabezadoTabla(): void
+    {
+        if ($this->tablaActual === null) {
+            return;
+        }
+        $alto = 9;
+        if (!$this->cabeEnPagina($alto + 3)) {
+            $this->nuevaPagina();
+        }
+
+        $top = $this->cursorY;
+        $this->c($this->cajaCmd($this->marginLeft, $top, $this->maxWidth, $alto, self::PRIMARY));
+        $this->c($this->cajaCmd($this->marginLeft, $top + $alto - 0.9, $this->maxWidth, 0.9, self::ACCENT));
+
+        $x = $this->marginLeft;
+        foreach ($this->tablaActual['columnas'] as $i => $columna) {
+            $ancho = $this->tablaActual['anchos'][$i];
+            $texto = $this->recortar((string)$columna, $ancho - 4.4, 8);
+            $derecha = $this->tablaActual['alineaciones'][$i] ?? false;
+            $tx = $derecha
+                ? $x + $ancho - 2.2 - $this->anchoTexto($texto, 8)
+                : $x + 2.2;
+            $this->c($this->textoCmd($texto, $tx, $top + 5.6, 8, true, self::BLANCO));
+            $x += $ancho;
+        }
+
+        $this->cursorY += $alto;
+    }
+
+    private function dibujarFilaTabla(array $valores, int $indice): void
+    {
+        if ($this->tablaActual === null) {
+            return;
+        }
+
+        $pad   = 2.2;
+        $size  = $this->fontSize;
+        $inter = $size * self::UNITS * 1.35;
+        $lineas = [];
+        $maxLineas = 1;
+        foreach ($valores as $i => $valor) {
+            $ancho = $this->tablaActual['anchos'][$i] ?? $this->maxWidth / count($valores);
+            $lineas[$i] = $this->envolverPorAncho((string)$valor, $ancho - $pad * 2, $size, 5);
+            $maxLineas = max($maxLineas, count($lineas[$i]));
+        }
+
+        $altura = $maxLineas * $inter + $pad * 2;
+        if (!$this->cabeEnPagina($altura + 1)) {
+            $this->nuevaPagina();
+            $this->dibujarEncabezadoTabla();
+        }
+
+        $top = $this->cursorY;
+        if ($indice % 2 === 1) {
+            $this->c($this->cajaCmd($this->marginLeft, $top, $this->maxWidth, $altura, self::CEBRA));
+        }
+        $this->c($this->lineaCmd($this->marginLeft, $top + $altura, $this->maxWidth, self::LINEA, 0.15));
+
+        $x = $this->marginLeft;
+        foreach ($valores as $i => $valor) {
+            $ancho = $this->tablaActual['anchos'][$i] ?? $this->maxWidth / count($valores);
+            $derecha = $this->tablaActual['alineaciones'][$i] ?? false;
+            $negrita = $i === 0;
+            foreach ($lineas[$i] as $linea) {
+                $tx = $derecha
+                    ? $x + $ancho - $pad - $this->anchoTexto($linea, $size)
+                    : $x + $pad;
+                $ty = $top + $pad + $size * self::UNITS * 0.85;
+                $this->c($this->textoCmd($linea, $tx, $ty, $size, $negrita, self::TINTA));
+                $ty += $inter;
             }
+            $x += $ancho;
+        }
+
+        $this->cursorY = $top + $altura;
+    }
+
+    /**
+     * @return array<int,float>
+     */
+    private function calcularAnchos(array $columnas, array $filas): array
+    {
+        $n = count($columnas);
+        $pesos = [];
+        for ($i = 0; $i < $n; $i++) {
+            $maxLen = mb_strlen((string)$columnas[$i]);
+            foreach ($filas as $fila) {
+                $maxLen = max($maxLen, mb_strlen((string)($fila[$i] ?? '')));
+            }
+            $pesos[$i] = min(32, max(6, (int)ceil($maxLen * 0.9)));
         }
 
         $suma = array_sum($pesos);
         if ($suma <= 0) {
-            $suma = $countCols;
+            return array_fill(0, $n, $this->maxWidth / $n);
         }
 
-        $colWidths = [];
-        foreach ($pesos as $p) {
-            $colWidths[] = ($p / $suma) * $this->maxWidth;
+        $minimo = 13;
+        $libre  = $this->maxWidth;
+        $anchos = [];
+        $restantes = [];
+        foreach ($pesos as $i => $peso) {
+            $ancho = $peso / $suma * $this->maxWidth;
+            if ($ancho < $minimo) {
+                $anchos[$i] = $minimo;
+                $libre -= $minimo;
+            } else {
+                $restantes[$i] = $peso;
+            }
+        }
+        $sumaRestante = array_sum($restantes);
+        foreach ($restantes as $i => $peso) {
+            $anchos[$i] = $sumaRestante > 0
+                ? $libre * $peso / $sumaRestante
+                : $libre / max(1, count($restantes));
+        }
+        ksort($anchos);
+        return array_values($anchos);
+    }
+
+    /**
+     * Detecta columnas numéricas para alinearlas a la derecha.
+     *
+     * @return array<int,bool>
+     */
+    private function detectarAlineaciones(array $filas, int $columnas): array
+    {
+        $numericos = array_fill(0, $columnas, true);
+        $vistos = array_fill(0, $columnas, false);
+
+        foreach ($filas as $fila) {
+            for ($i = 0; $i < $columnas; $i++) {
+                $valor = trim((string)($fila[$i] ?? ''));
+                if ($valor === '') {
+                    continue;
+                }
+                $vistos[$i] = true;
+                if (!preg_match('/^[$]?\s*-?\d[\d.,\s]*\s*%?$/u', $valor)) {
+                    $numericos[$i] = false;
+                }
+            }
         }
 
-        $cellPad = 2.8;
+        for ($i = 0; $i < $columnas; $i++) {
+            if (!$vistos[$i]) {
+                $numericos[$i] = false;
+            }
+        }
+        return $numericos;
+    }
 
-        $this->drawRow($columnasPlanas, $colWidths, $cellPad, true);
+    // -----------------------------------------------------------------
+    // Composición de página
+    // -----------------------------------------------------------------
 
-        foreach ($filasPlanas as $fila) {
-            $this->drawRow($fila, $colWidths, $cellPad, false);
+    private function nuevaPagina(): void
+    {
+        $this->pages[] = '';
+        $this->cursorY = $this->marginTop;
+    }
+
+    private function asegurarEspacio(float $alto): void
+    {
+        if (!$this->cabeEnPagina($alto)) {
+            $this->nuevaPagina();
         }
     }
 
-    private function drawRow(array $valores, array|float $colWidths, float $pad, bool $header): void
+    private function cabeEnPagina(float $alto): bool
     {
-        $anchoCols = is_array($colWidths) ? array_values($colWidths) : array_fill(0, count($valores), (float)$colWidths);
-        $charWidth = $this->fontSize * self::UNITS * 0.5;
+        return $this->cursorY + $alto <= $this->pageHeight - 20;
+    }
 
-        $lineas = [];
-        foreach ($valores as $idx => $valor) {
-            $texto = (string)$valor;
-            $w = $anchoCols[$idx] ?? $this->maxWidth / max(1, count($valores));
-            $maxChars = (int)floor(($w - $pad * 2) / max(0.1, $charWidth));
-            if ($maxChars < 1) {
-                $maxChars = 1;
+    private function headerCmd(bool $primera): string
+    {
+        $s = '';
+        if ($primera) {
+            $s .= $this->cajaCmd(0, 0, $this->pageWidth, 31, self::PRIMARY);
+            $s .= $this->cajaCmd(0, 30.2, $this->pageWidth, 0.8, self::ACCENT);
+            $s .= $this->textoCmd('EIS SYSTEM  ·  ZONA WEB LARA', $this->marginLeft, 8, 7.5, true, self::CLARO);
+            $s .= $this->textoCmd('DOCUMENTO OFICIAL', $this->pageWidth - $this->marginLeft, 8, 7.5, true, self::CLARO, 'D');
+
+            $titulo = $this->recortar($this->titulo !== '' ? $this->titulo : 'Reporte', $this->maxWidth, 16);
+            $s .= $this->textoCmd($titulo, $this->marginLeft, 18, 16, true, self::BLANCO);
+
+            $detalle = $this->periodo !== '' ? $this->periodo : $this->subtitulo;
+            if ($detalle !== '') {
+                $s .= $this->textoCmd($this->recortar($detalle, $this->maxWidth, 8.5), $this->marginLeft, 26, 8.5, false, self::CLARO);
             }
-            $lineas[$idx] = $this->envolver($texto, $maxChars);
+            return $s;
         }
 
-        $altoLinea = $this->fontSize * 0.5 + $pad;
-        $altura = 0;
-        foreach ($lineas as $l) {
-            $c = count($l);
-            if ($c > $altura) {
-                $altura = $c;
-            }
+        $s .= $this->cajaCmd(0, 0, $this->pageWidth, 14, self::PRIMARY_DARK);
+        $s .= $this->cajaCmd(0, 13.3, $this->pageWidth, 0.7, self::ACCENT);
+        $s .= $this->textoCmd('EIS SYSTEM  ·  ZONA WEB LARA', $this->marginLeft, 9, 7, true, self::CLARO);
+        $titulo = $this->recortar($this->titulo !== '' ? $this->titulo : 'Reporte', $this->maxWidth / 2, 8);
+        $s .= $this->textoCmd($titulo, $this->pageWidth - $this->marginLeft, 9, 8, true, self::BLANCO, 'D');
+        return $s;
+    }
+
+    private function footerCmd(int $pagina, int $total): string
+    {
+        $y = $this->pageHeight - 15;
+        $s = $this->lineaCmd($this->marginLeft, $y, $this->maxWidth, self::LINEA, 0.3);
+        $s .= $this->textoCmd(
+            'Generado: ' . $this->generado . '  ·  EIS Zona Web Lara',
+            $this->marginLeft,
+            $y + 5,
+            7,
+            false,
+            self::MUTED
+        );
+        $s .= $this->textoCmd(
+            'Página ' . $pagina . ' de ' . $total,
+            $this->pageWidth - $this->marginLeft,
+            $y + 5,
+            7,
+            true,
+            self::MUTED,
+            'D'
+        );
+        return $s;
+    }
+
+    // -----------------------------------------------------------------
+    // Primitivas de dibujo
+    // -----------------------------------------------------------------
+
+    private function cajaCmd(
+        float $x,
+        float $top,
+        float $w,
+        float $h,
+        string $relleno,
+        ?string $borde = null,
+        float $grosor = 0.2
+    ): string {
+        $y = $this->pageHeight - ($top + $h);
+        $s = $this->colorCmd($relleno) . sprintf(
+            "%s %s %s %s re f\n",
+            $this->num($x),
+            $this->num($y),
+            $this->num($w),
+            $this->num($h)
+        );
+        if ($borde !== null) {
+            $s .= $this->colorCmd($borde, true) . sprintf("%s w\n", $this->num($grosor));
+            $s .= sprintf("%s %s %s %s re S\n", $this->num($x), $this->num($y), $this->num($w), $this->num($h));
         }
-        $altura = $altura * $altoLinea + $pad * 2;
+        return $s;
+    }
 
-        if ($this->cursorY + $altura > $this->pageHeight - 25) {
-            $this->newPage();
+    private function lineaCmd(float $x, float $top, float $ancho, string $color, float $grosor = 0.2): string
+    {
+        $y = $this->pageHeight - $top;
+        return $this->colorCmd($color, true)
+            . sprintf("%s w\n%s %s m %s %s l S\n", $this->num($grosor), $this->num($x), $this->num($y), $this->num($x + $ancho), $this->num($y));
+    }
+
+    private function textoCmd(
+        string $texto,
+        float $x,
+        float $top,
+        float $size,
+        bool $bold,
+        string $color,
+        string $alineacion = 'I'
+    ): string {
+        $size = max(5.0, min(28.0, $size));
+        if ($alineacion === 'D') {
+            $x -= $this->anchoTexto($texto, $size);
+        } elseif ($alineacion === 'C') {
+            $x -= $this->anchoTexto($texto, $size) / 2;
         }
+        $y = $this->pageHeight - $top;
+        return $this->colorCmd($color)
+            . sprintf(
+                "BT /F%d %s Tf %s %s Td (%s) Tj ET\n",
+                $bold ? 2 : 1,
+                $this->num($size),
+                $this->num($x),
+                $this->num($y),
+                $this->escape($texto)
+            );
+    }
 
-        $filaTop = $this->cursorY;
-
-        $x = $this->marginLeft;
-        foreach ($valores as $idx => $valor) {
-            $w = $anchoCols[$idx] ?? $this->maxWidth / max(1, count($valores));
-            $this->rect($x, $this->pageHeight - ($filaTop + $altura), $w, $altura);
-            $x += $w;
+    private function colorCmd(string $hex, bool $stroke = false): string
+    {
+        $hex = ltrim($hex, '#');
+        if (strlen($hex) !== 6 || !ctype_xdigit($hex)) {
+            $hex = '000000';
         }
+        $r = hexdec(substr($hex, 0, 2)) / 255;
+        $g = hexdec(substr($hex, 2, 2)) / 255;
+        $b = hexdec(substr($hex, 4, 2)) / 255;
+        return sprintf('%s %s %s %s', $this->num($r), $this->num($g), $this->num($b), $stroke ? 'RG' : 'rg') . "\n";
+    }
 
-        $tx = $this->marginLeft + $pad;
-        $ty = $filaTop + $pad + $this->fontSize * 0.55;
-        foreach ($lineas as $idx => $lineasTexto) {
-            $w = $anchoCols[$idx] ?? $this->maxWidth / max(1, count($valores));
-            foreach ($lineasTexto as $linea) {
-                $this->c(sprintf(
-                    "BT /F%d %s Tf %s Td (%s) Tj ET\n",
-                    $header ? 2 : 1,
-                    $this->num($this->fontSize * self::UNITS),
-                    $this->num($tx) . ' ' . $this->num($this->pageHeight - $ty),
-                    $this->escape($linea)
-                ));
-                $ty += $altoLinea;
-            }
-            $tx += $w;
-            $ty = $filaTop + $pad + $this->fontSize * 0.55;
+    private function c(string $linea): void
+    {
+        $this->pages[count($this->pages) - 1] .= $linea;
+    }
+
+    // -----------------------------------------------------------------
+    // Utilidades de texto
+    // -----------------------------------------------------------------
+
+    private function xParaTexto(string $texto, float $size, string $alineacion): float
+    {
+        $ancho = $this->anchoTexto($texto, $size);
+        return match ($alineacion) {
+            'D' => $this->marginLeft + $this->maxWidth - $ancho,
+            'C' => $this->marginLeft + ($this->maxWidth - $ancho) / 2,
+            default => $this->marginLeft,
+        };
+    }
+
+    private function anchoTexto(string $texto, float $size): float
+    {
+        return mb_strlen($texto) * $size * self::UNITS * 0.5;
+    }
+
+    private function recortar(string $texto, float $anchoMm, float $size): string
+    {
+        if ($this->anchoTexto($texto, $size) <= $anchoMm) {
+            return $texto;
         }
+        $maxChars = max(4, (int)floor($anchoMm / max(0.1, $size * self::UNITS * 0.5)));
+        return mb_substr($texto, 0, max(1, $maxChars - 3)) . '...';
+    }
 
-        $this->cursorY = $filaTop + $altura + $this->fontSize * 0.1;
+    private function envolverPorAncho(string $texto, float $anchoMm, float $size, int $maxLineas = 5): array
+    {
+        $maxChars = max(1, (int)floor($anchoMm / max(0.1, $size * self::UNITS * 0.52)));
+        $lineas = $this->envolver($texto, $maxChars);
+        if (count($lineas) <= $maxLineas) {
+            return $lineas;
+        }
+        $lineas = array_slice($lineas, 0, $maxLineas);
+        $ultima = count($lineas) - 1;
+        $lineas[$ultima] = $this->recortar($lineas[$ultima], $anchoMm, $size);
+        return $lineas;
     }
 
     private function envolver(string $texto, int $maxChars): array
     {
-        if ($maxChars < 1) {
-            $maxChars = 1;
-        }
-        $texto = trim((string)$texto);
+        $maxChars = max(1, $maxChars);
+        $texto = trim($texto);
         if ($texto === '') {
             return [''];
         }
@@ -215,44 +618,10 @@ class PdfBuilder
         return $partes;
     }
 
-    private function rect(float $x, float $y, float $w, float $h): void
-    {
-        $this->c(sprintf("%s %s %s %s re S\n", $this->num($x), $this->num($y), $this->num($w), $this->num($h)));
-    }
-
-    private function newPage(): void
-    {
-        $this->sealCurrentPage();
-        $this->pages[] = '';
-        $this->cursorY = $this->marginTop;
-    }
-
-    private function sealCurrentPage(): void
-    {
-        $idx = count($this->pages) - 1;
-        $this->pages[$idx] .= $this->pageFooter(count($this->pages));
-    }
-
-    private function pageFooter(int $pagina): string
-    {
-        return sprintf(
-            "0.5 0.5 0.5 rg\nBT /F1 %s Tf %s Td (%s) Tj ET\n0 0 0 rg\n",
-            $this->num(8 * self::UNITS),
-            $this->num($this->marginLeft) . ' ' . $this->num(15),
-            $this->escape('Página ' . $pagina)
-        );
-    }
-
-    private function c(string $linea): void
-    {
-        $this->pages[count($this->pages) - 1] .= $linea;
-    }
-
     private function escape(string $texto): string
     {
         $texto = self::utf8ToLatin1($texto);
-        $texto = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $texto);
-        return $texto;
+        return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $texto);
     }
 
     private static function utf8ToLatin1(string $texto): string
@@ -262,7 +631,7 @@ class PdfBuilder
             $texto = mb_convert_encoding($texto, 'UTF-8');
         }
         $converted = @mb_convert_encoding($texto, 'ISO-8859-1', 'UTF-8');
-        if ($converted === false) {
+        if ($converted === false || mb_check_encoding($converted, 'UTF-8')) {
             $converted = iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', $texto) ?: $texto;
         }
         return $converted;
@@ -270,36 +639,104 @@ class PdfBuilder
 
     private function num(float $valor): string
     {
-        // Evita notación exponencial y usa punto decimal
         return rtrim(rtrim(sprintf('%.3F', $valor), '0'), '.');
     }
+
+    // -----------------------------------------------------------------
+    // Etiquetas del resumen
+    // -----------------------------------------------------------------
+
+    private function etiquetaResumen(string $clave): string
+    {
+        $etiquetas = [
+            'total_filas'         => 'Registros',
+            'total_monto'         => 'Monto total',
+            'ticket_promedio'     => 'Ticket promedio',
+            'total_articulos'     => 'Artículos',
+            'total_unidades'      => 'Unidades',
+            'total_ordenes'       => 'Órdenes',
+            'total_productos'     => 'Productos',
+            'unidades_stock'      => 'Unidades en stock',
+            'valor_costo'         => 'Valor costo',
+            'valor_venta'         => 'Valor venta',
+            'margen_potencial'    => 'Margen potencial',
+            'productos_criticos'  => 'Productos críticos',
+            'unidades_faltantes'  => 'Unidades faltantes',
+            'costo_reposicion'    => 'Costo de reposición',
+            'monto_total'         => 'Monto total',
+            'total_compras'       => 'Compras',
+            'total_dias'          => 'Días',
+            'total_recaudado'     => 'Total recaudado',
+            'promedio_diario'     => 'Promedio diario',
+            'total_sesiones'      => 'Total sesiones',
+            'sesiones_activas'    => 'Sesiones activas',
+            'sesiones_finalizadas'=> 'Sesiones finalizadas',
+            'ingresos_totales'    => 'Ingresos totales',
+            'utilidad_neta'       => 'Utilidad neta',
+            'margen_global'       => 'Margen global',
+            'total_asesorias'     => 'Asesorías',
+        ];
+        return $etiquetas[$clave] ?? ucwords(str_replace('_', ' ', $clave));
+    }
+
+    private function formatearResumen(string $clave, mixed $valor): string
+    {
+        if (!is_numeric($valor)) {
+            return (string)$valor;
+        }
+        $numero = (float)$valor;
+
+        if (in_array($clave, ['margen_global'], true)) {
+            return number_format($numero, 1, ',', '.') . '%';
+        }
+
+        $monetarios = [
+            'total_monto', 'ticket_promedio', 'valor_costo', 'valor_venta',
+            'margen_potencial', 'costo_reposicion', 'monto_total',
+            'total_recaudado', 'promedio_diario', 'ingresos_totales', 'utilidad_neta',
+        ];
+        if (in_array($clave, $monetarios, true)) {
+            return '$ ' . number_format($numero, 2, ',', '.');
+        }
+
+        return number_format($numero, $numero == floor($numero) ? 0 : 2, ',', '.');
+    }
+
+    // -----------------------------------------------------------------
+    // Ensamblado del PDF
+    // -----------------------------------------------------------------
 
     /**
      * Devuelve el contenido binario del PDF.
      */
     public function output(): string
     {
-        $this->sealCurrentPage();
-
-        $n = count($this->pages);
+        $total = count($this->pages);
+        $streams = [];
+        for ($i = 0; $i < $total; $i++) {
+            $streams[$i] = $this->headerCmd($i === 0)
+                . $this->pages[$i]
+                . $this->footerCmd($i + 1, $total);
+        }
 
         // Estructura de objetos:
         //   1 = Catalog, 2 = Pages
         //   páginas: 2*i+1, streams: 2*i+2  (i = 1..n)
-        //   fuentes: después de todos los streams
-        $fontReg = 2 + 2 * $n + 1;
+        //   fuentes y metadatos: después de todos los streams
+        $fontReg  = 2 + 2 * $total + 1;
         $fontBold = $fontReg + 1;
+        $infoId   = $fontBold + 1;
 
         $objects = [];
         $objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
 
         $kids = [];
-        for ($i = 1; $i <= $n; $i++) {
+        for ($i = 1; $i <= $total; $i++) {
             $kids[] = (2 + 2 * $i - 1) . ' 0 R';
         }
-        $objects[2] = sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", implode(' ', $kids), $n);
+        $objects[2] = sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", implode(' ', $kids), $total);
 
-        for ($i = 1; $i <= $n; $i++) {
+        for ($i = 1; $i <= $total; $i++) {
             $pageId = 2 + 2 * $i - 1;
             $contId = 2 + 2 * $i;
             $objects[$pageId] = sprintf(
@@ -310,11 +747,16 @@ class PdfBuilder
                 $fontBold,
                 $contId
             );
-            $objects[$contId] = "<< /Length " . strlen($this->pages[$i - 1]) . " >>\nstream\n" . $this->pages[$i - 1] . "endstream";
+            $objects[$contId] = "<< /Length " . strlen($streams[$i - 1]) . " >>\nstream\n" . $streams[$i - 1] . "endstream";
         }
 
-        $objects[$fontReg] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
-        $objects[$fontBold] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+        $objects[$fontReg]  = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+        $objects[$fontBold] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+        $objects[$infoId] = sprintf(
+            "<< /Title (%s) /Author (EIS System - Zona Web Lara) /Creator (EIS Zona Web Lara) /Producer (PdfBuilder PHP) /CreationDate (D:%s) >>",
+            $this->escape($this->titulo !== '' ? $this->titulo : 'Reporte'),
+            date('YmdHis')
+        );
 
         $pdf = "%PDF-1.4\n";
         $offsets = [];
@@ -328,7 +770,7 @@ class PdfBuilder
         foreach ($offsets as $off) {
             $pdf .= sprintf("%010d 00000 n \n", $off);
         }
-        $pdf .= "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n" . $xref . "\n%%EOF";
+        $pdf .= "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R /Info " . $infoId . " 0 R >>\nstartxref\n" . $xref . "\n%%EOF";
 
         return $pdf;
     }

@@ -3,8 +3,8 @@
 namespace App\Models;
 
 // Se importa la clase Model del núcleo de la aplicación
+use App\Core\DataTable;
 use App\Core\Model;
-use App\Core\Validator;
 use PDO;
 
 /**
@@ -27,14 +27,6 @@ class Asesoria extends Model
     private ?int $fkTipoAsesoria = null;
     private int $permitido = 1;
 
-    private const MIN_CEDULA      = 5;
-    private const MAX_CEDULA      = 20;
-    private const MIN_NOMBRE      = 2;
-    private const MAX_NOMBRE      = 100;
-    private const MAX_APELLIDO    = 100;
-    private const MAX_DOCUMENTO   = 100;
-    private const MAX_DESCRIPCION = 1000;
-
     public function getId(): int
     {
         return $this->id;
@@ -52,12 +44,7 @@ class Asesoria extends Model
 
     public function setCedula(string $cedula): void
     {
-        $cedula = $this->sanitizeString($cedula);
-        $this->validateNotEmpty($cedula, 'cédula');
-        $this->validateMinLength($cedula, 'cédula', self::MIN_CEDULA);
-        $this->validateLength($cedula, 'cédula', self::MAX_CEDULA);
-        $this->validatePattern($cedula, Validator::patron('identificacion_venezuela.cedula_venezolana'), 'La cédula no tiene un formato válido');
-        $this->cedula = $cedula;
+        $this->cedula = $this->sanitizeString($cedula);
     }
 
     public function getNombre(): string
@@ -67,12 +54,7 @@ class Asesoria extends Model
 
     public function setNombre(string $nombre): void
     {
-        $nombre = $this->sanitizeString($nombre);
-        $this->validateNotEmpty($nombre, 'nombre');
-        $this->validateMinLength($nombre, 'nombre', self::MIN_NOMBRE);
-        $this->validateLength($nombre, 'nombre', self::MAX_NOMBRE);
-        $this->validarLibre($nombre, 'nombre');
-        $this->nombre = $nombre;
+        $this->nombre = $this->sanitizeString($nombre);
     }
 
     public function getApellido(): string
@@ -82,10 +64,7 @@ class Asesoria extends Model
 
     public function setApellido(string $apellido): void
     {
-        $apellido = $this->sanitizeString($apellido);
-        $this->validateLength($apellido, 'apellido', self::MAX_APELLIDO);
-        $this->validarLibre($apellido, 'apellido');
-        $this->apellido = $apellido;
+        $this->apellido = $this->sanitizeString($apellido);
     }
 
     public function getDocumento(): string
@@ -95,11 +74,7 @@ class Asesoria extends Model
 
     public function setDocumento(string $documento): void
     {
-        $documento = $this->sanitizeString($documento);
-        $this->validateNotEmpty($documento, 'tipo de documento');
-        $this->validateLength($documento, 'tipo de documento', self::MAX_DOCUMENTO);
-        $this->validarLibre($documento, 'tipo de documento');
-        $this->documento = $documento;
+        $this->documento = $this->sanitizeString($documento);
     }
 
     public function getDescripcion(): string
@@ -109,13 +84,7 @@ class Asesoria extends Model
 
     public function setDescripcion(string $descripcion): void
     {
-        $descripcion = $this->sanitizeString($descripcion);
-        if ($descripcion !== '') {
-            $this->validateLength($descripcion, 'descripción', self::MAX_DESCRIPCION);
-            $this->validarSinControl($descripcion, 'descripción');
-            $this->validatePattern($descripcion, Validator::patron('aplicacion.descripcion'), 'La descripción contiene caracteres no permitidos');
-        }
-        $this->descripcion = $descripcion;
+        $this->descripcion = $this->sanitizeString($descripcion);
     }
 
     public function getFecha(): string
@@ -125,7 +94,7 @@ class Asesoria extends Model
 
     public function setFecha(string $fecha): void
     {
-        $this->fecha = $this->validarFecha($fecha);
+        $this->fecha = trim($fecha);
     }
 
     public function getFkClienteAsesoria(): ?int
@@ -316,6 +285,42 @@ class Asesoria extends Model
     }
 
     /**
+     * Historial paginado para DataTables. Incluye el estado calculado para
+     * que búsqueda y ordenación se hagan en base de datos.
+     */
+    public function listarDataTable(DataTable $tabla): array
+    {
+        $estado = "CASE WHEN ta.permitido = 1 THEN 'Permitido' ELSE 'Denegado' END";
+
+        return $tabla->responder(
+            $this->getDb(),
+            'FROM asesoria a '
+                . 'LEFT JOIN cliente_asesoria ca ON a.fk_cliente_asesoria = ca.id '
+                . 'LEFT JOIN clientes cli ON ca.fk_cliente = cli.id '
+                . 'LEFT JOIN tipo_asesoria ta ON a.fk_tipo_asesoria = ta.id',
+            'a.activo = 1',
+            [
+                'a.id AS _numero',
+                "CONCAT(COALESCE(cli.nombre, ''), ' ', COALESCE(cli.apellido, '')) AS ciudadano",
+                'cli.cedula',
+                'a.documento',
+                $estado . ' AS estado',
+                'a.fecha',
+                'a.id AS id',
+                'ta.permitido AS permitido',
+            ],
+            [
+                1 => 'cli.nombre',
+                2 => 'cli.cedula',
+                3 => 'a.documento',
+                4 => $estado,
+                5 => 'a.fecha',
+            ],
+            'a.fecha DESC, a.id DESC'
+        );
+    }
+
+    /**
      * Obtiene las asesorías filtradas por estado (Permitido/Denegado).
      *
      * @param string $estado 'Permitido' o 'Denegado'.
@@ -448,18 +453,4 @@ class Asesoria extends Model
         return $stmt->fetchAll();
     }
 
-    /**
-     * Valida que una fecha tenga el formato YYYY-MM-DD (o esté vacía).
-     *
-     * @param string $fecha Fecha a validar.
-     * @return string La fecha validada.
-     */
-    private function validarFecha(string $fecha): string
-    {
-        $fecha = trim($fecha);
-        if ($fecha !== '') {
-            $this->validateFecha($fecha, 'fecha');
-        }
-        return $fecha;
-    }
 }

@@ -57,92 +57,9 @@ $(function () {
     //            editar, eliminar, entrada, salida) para reflejar los
     //            cambios visualmente.
     // ================================================================
+    // La tabla es server-side: el backend pagina, busca y ordena.
     function refrescarTabla() {
-        // GET request a ?pagina=inventario&action=listar
-        // El servidor devuelve un arreglo con todos los productos activos
-        EIS.ajax.get(API + 'listar', {
-            showServerError: false,
-            onSuccess: function (r) {
-            // Referencia al <tbody> de la tabla de productos
-            var tbody = $('#tabla-productos tbody');
-            // Limpio el contenido actual del tbody para regenerarlo
-            tbody.empty();
-
-            // Si no hay productos, muestro un mensaje de tabla vacía
-            if (!r.data || r.data.length === 0) {
-                tbody.html(EIS.filaVacia(6, 'inventory_2', 'No hay productos registrados'));
-                $('.result-count').text('0 productos'); // Actualizo el contador
-                return; // Termino porque no hay productos que mostrar
-            }
-
-            // Recorro cada producto del arreglo usando jQuery.each
-            $.each(r.data, function (i, p) {
-                // --- LÓGICA DE ESTADO ---
-                // Determino colores, íconos y barra de progreso según el nivel de stock
-                var estado, badgeClass, icon, iconBg, iconColor, stockColor, barClass, barWidth;
-
-                // CASO 1: Sin stock (stock <= 0) -> color rojo y sin barra
-                if (p.stock <= 0) {
-                    estado = 'Sin stock'; badgeClass = 'background:#fce4ec;color:#c62828;';
-                    icon = 'block'; iconBg = '#fce4ec'; iconColor = 'var(--danger)';
-                    stockColor = 'var(--danger)'; barClass = 'var(--danger)'; barWidth = 0;
-
-                // CASO 2: Stock bajo (entre 1 y el mínimo) -> color rojo/ámbar
-                } else if (p.stock <= p.stock_minimo) {
-                    estado = 'Crítico'; badgeClass = 'background:#fce4ec;color:#c62828;';
-                    icon = 'warning'; iconBg = '#fce4ec'; iconColor = 'var(--danger)';
-                    stockColor = 'var(--danger)'; barClass = 'var(--danger)';
-                    // Calculo el porcentaje de la barra respecto al mínimo
-                    barWidth = p.stock_minimo > 0 ? Math.max(5, (p.stock / p.stock_minimo) * 100) : 50;
-
-                // CASO 3: Stock OK (mayor al mínimo) -> color verde
-                } else {
-                    estado = 'OK'; badgeClass = 'background:#e8f5e9;color:#2e7d32;';
-                    icon = 'check_circle'; iconBg = '#e8f5e9'; iconColor = 'var(--success)';
-                    stockColor = 'var(--success)'; barClass = 'var(--success)';
-                    // La barra no pasa de 50% para mantener proporción visual
-                    barWidth = p.stock_minimo > 0 ? Math.min(100, (p.stock / p.stock_minimo) * 50) : 100;
-                }
-
-                // --- CONSTRUCCIÓN DE LA FILA HTML ---
-                // Creo cada celda manualmente concatenando strings
-                // Uso $('<span>').text(...).html() para escapar caracteres
-                // especiales y evitar inyección XSS
-
-                // Columna 1: Ícono + Nombre + Categoría
-                var row = '<tr data-id="' + p.id + '" data-nombre="' + $('<span>').text(p.nombre).html() + '">';
-                row += '<td style="padding:0.85rem 1rem;"><div style="display:flex;align-items:center;gap:0.75rem;"><div style="width:38px;height:38px;border-radius:8px;background:' + iconBg + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="material-icons" style="color:' + iconColor + ';font-size:1.2rem;">' + icon + '</i></div><div><div style="font-weight:600;color:var(--text);font-size:0.9rem;">' + $('<span>').text(p.nombre).html() + '</div><span style="font-size:0.75rem;color:var(--text-muted);">' + $('<span>').text(p.categoria || 'Sin categoría').html() + '</span></div></div></td>';
-
-                // Columna 2: Código del producto (#codigo)
-                row += '<td style="padding:0.85rem 1rem;color:var(--text-muted);font-size:0.85rem;">#' + $('<span>').text(p.codigo).html() + '</td>';
-
-                // Columna 3: Precio de venta formateado con 2 decimales
-                row += '<td style="padding:0.85rem 1rem;font-weight:600;font-size:0.9rem;">$' + parseFloat(p.precio_venta).toFixed(2) + '</td>';
-
-                // Columna 4: Stock actual + Barra de progreso + Mínimo
-                row += '<td style="padding:0.85rem 1rem;"><div style="display:flex;flex-direction:column;gap:0.25rem;min-width:80px;"><div style="display:flex;justify-content:space-between;font-size:0.85rem;"><span style="font-weight:700;color:' + stockColor + ';">' + p.stock + '</span><span style="color:var(--text-muted);font-size:0.7rem;">mín: ' + p.stock_minimo + '</span></div><div style="width:100%;height:5px;background:var(--border-light);border-radius:4px;overflow:hidden;"><div style="width:' + barWidth + '%;height:100%;background:' + barClass + ';border-radius:4px;"></div></div></div></td>';
-
-                // Columna 5: Badge de estado (Sin stock / Crítico / OK)
-                row += '<td style="padding:0.85rem 1rem;"><span style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.2rem 0.6rem;border-radius:4px;font-size:0.75rem;font-weight:600;' + badgeClass + '"><i class="material-icons" style="font-size:0.85rem;">' + icon + '</i> ' + estado + '</span></td>';
-
-                // Columna 6: Botones de acción (Editar, Eliminar)
-                row += '<td style="padding:0.85rem 1rem;text-align:right;white-space:nowrap;">';
-                row += '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar" data-id="' + p.id + '" data-position="left" data-tooltip="Editar"><i class="material-icons">edit</i></button>';
-                row += '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar" data-id="' + p.id + '" data-nombre="' + $('<span>').text(p.nombre).html() + '" data-position="left" data-tooltip="Eliminar"><i class="material-icons">delete</i></button>';
-                row += '</td></tr>';
-
-                // Agrego la fila construida al tbody
-                tbody.append(row);
-            });
-
-            // Reinicio los tooltips de los botones (Materialize los necesita después de agregar HTML nuevo)
-            $('.tooltipped').tooltip();
-
-            // Refresco la instancia de DataTables con las filas recién cargadas
-            EIS.datatableRefresh('#tabla-productos');
-            },
-            errorMessage: 'No se pudo cargar la tabla. Intenta de nuevo.'
-        });
+        EIS.datatableReload('#tabla-productos');
     }
 
     // ================================================================
@@ -461,10 +378,9 @@ $(function () {
         EIS.datatableWireSearch('#tabla-productos', '#searchProducto');
     } else {
         $('#searchProducto').on('keyup', debounce(function () { aplicarFiltro(); }, 300));
-        $('#filterEstado').on('change', function () { aplicarFiltro(); });
     }
 
-    // Filtro de estado por columna (sin recorrer filas manualmente)
+    // Filtro de estado por columna (coincidencia exacta en el servidor)
     if (window.EIS && EIS.datatableWireColumnFilter && $('#filterEstado').length) {
         var $filterEstado = $('#filterEstado');
         $filterEstado.off('change.dt').on('change.dt', function () {
@@ -473,6 +389,8 @@ $(function () {
             var val = $(this).val() || '';
             dt.column(4).search(val ? val : '', true, false).draw();
         });
+    } else {
+        $('#filterEstado').on('change', function () { aplicarFiltro(); });
     }
 
     // ================================================================
@@ -484,8 +402,55 @@ $(function () {
     // Inicializo todos los modales de la página para que Materialize los maneje
     $('.modal').modal();
 
-    // Inicializo DataTables sobre las tablas del módulo
-    EIS.datatable('#tabla-productos');
+    // Inicializo DataTables sobre las tablas del módulo. Productos se sirve
+    // desde el servidor; categorías es un catálogo pequeño y sigue en memoria.
     EIS.datatable('#tabla-categorias', { pageLength: 5, lengthMenu: [5, 10] });
+
+    EIS.datatableServer('#tabla-productos', {
+        url: API + 'dt',
+        columns: [
+            { data: 'nombre', render: function (d, type, p) {
+                var icon = p.stock <= 0 ? 'block'
+                    : (p.stock <= p.stock_minimo ? 'warning' : 'check_circle');
+                var bg = p.stock <= 0 || p.stock <= p.stock_minimo ? '#fce4ec' : '#e8f5e9';
+                var color = p.stock <= 0 || p.stock <= p.stock_minimo ? 'var(--danger)' : 'var(--success)';
+                return '<div style="display:flex;align-items:center;gap:0.75rem;">'
+                    + '<div style="width:38px;height:38px;border-radius:8px;background:' + bg + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;">'
+                    + '<i class="material-icons" style="color:' + color + ';font-size:1.2rem;">' + icon + '</i></div>'
+                    + '<div><div style="font-weight:600;color:var(--text);font-size:0.9rem;">' + $('<span>').text(d || '').html() + '</div>'
+                    + '<span style="font-size:0.75rem;color:var(--text-muted);">' + $('<span>').text(p.categoria || 'Sin categoría').html() + '</span></div></div>';
+            } },
+            { data: 'codigo', render: function (d) { return '#' + $('<span>').text(d || '').html(); } },
+            { data: 'precio_venta', render: function (d) { return '$' + parseFloat(d || 0).toFixed(2); } },
+            { data: 'stock', render: function (d, type, p) {
+                var critico = p.stock <= 0 || p.stock <= p.stock_minimo;
+                var color = critico ? 'var(--danger)' : 'var(--success)';
+                var ancho = p.stock <= 0 ? 0
+                    : (p.stock <= p.stock_minimo
+                        ? Math.max(5, (p.stock / p.stock_minimo) * 100)
+                        : Math.min(100, (p.stock / p.stock_minimo) * 50));
+                return '<div style="display:flex;flex-direction:column;gap:0.25rem;min-width:80px;">'
+                    + '<div style="display:flex;justify-content:space-between;font-size:0.85rem;">'
+                    + '<span style="font-weight:700;color:' + color + ';">' + p.stock + '</span>'
+                    + '<span style="color:var(--text-muted);font-size:0.7rem;">mín: ' + p.stock_minimo + '</span></div>'
+                    + '<div style="width:100%;height:5px;background:var(--border-light);border-radius:4px;overflow:hidden;">'
+                    + '<div style="width:' + ancho + '%;height:100%;background:' + color + ';border-radius:4px;"></div></div></div>';
+            } },
+            { data: 'estado', render: function (d) {
+                var critico = d !== 'OK';
+                var bg = critico ? 'background:#fce4ec;color:#c62828;' : 'background:#e8f5e9;color:#2e7d32;';
+                var icon = d === 'Sin stock' ? 'block' : (d === 'Crítico' ? 'warning' : 'check_circle');
+                return '<span style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.2rem 0.6rem;border-radius:4px;font-size:0.75rem;font-weight:600;' + bg + '">'
+                    + '<i class="material-icons" style="font-size:0.85rem;">' + icon + '</i> ' + $('<span>').text(d || '').html() + '</span>';
+            } },
+            { data: null, orderable: false, searchable: false, render: function (d, type, p) {
+                return '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar" data-id="' + p.id + '" data-position="left" data-tooltip="Editar"><i class="material-icons">edit</i></button>'
+                    + '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar" data-id="' + p.id + '" data-nombre="' + $('<span>').text(p.nombre || '').html() + '" data-position="left" data-tooltip="Eliminar"><i class="material-icons">delete</i></button>';
+            } }
+        ],
+        createdRow: function (row, p) {
+            $(row).attr('data-id', p.id).attr('data-nombre', p.nombre || '');
+        }
+    });
 
 });

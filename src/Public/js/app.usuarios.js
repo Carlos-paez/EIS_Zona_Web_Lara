@@ -1,42 +1,5 @@
 $(function () {
     var API = '?pagina=usuarios&action=';
-    var rolNorm = function (key) { return key || ''; };
-
-    function buildUserRow(u) {
-        var activo = (u.activo === '1');
-        var selfId = (window.EIS && window.EIS.userId) || 0;
-        var isSelf = String(u.id) === String(selfId);
-        var rolnombre = u.rol_nombre || u.rol || 'Sin rol';
-        var inits = ((u.nombre || '?')[0] + (u.apellido || '?')[0]).toUpperCase();
-
-        var row = '<tr data-id="' + u.id + '" data-rol="' + (u.fk_rol_usuario || '') + '">';
-
-        row += '<td style="padding:0.75rem 1rem;"><div style="display:flex;align-items:center;gap:0.75rem;"><div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#7b1fa2,#ba68c8);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:700;font-size:0.8rem;">' + inits + '</div><div><div style="font-weight:600;font-size:0.9rem;">' + $('<span>').text(u.nombre || '').html() + ' ' + $('<span>').text(u.apellido || '').html() + ' ' + (isSelf ? '<span style="font-size:0.7rem;color:var(--text-muted);">(tú)</span>' : '') + '</div></div></div></td>';
-
-        row += '<td class="hide-on-small-only" style="padding:0.75rem 1rem;font-size:0.85rem;">' + $('<span>').text(u.email || '-').html() + '</td>';
-
-        row += '<td style="padding:0.75rem 1rem;"><span class="badge-rol">' + $('<span>').text(rolnombre).html() + '</span></td>';
-
-        var estadoBadge = activo
-            ? '<span style="display:inline-flex;align-items:center;gap:0.3rem;background:rgba(46,160,67,0.12);color:#2ea043;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.75rem;font-weight:600;"><span style="width:7px;height:7px;border-radius:50%;background:#2ea043;display:inline-block;"></span>Activo</span>'
-            : '<span style="display:inline-flex;align-items:center;gap:0.3rem;background:rgba(158,54,54,0.12);color:#9e3636;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.75rem;font-weight:600;"><span style="width:7px;height:7px;border-radius:50%;background:#9e3636;display:inline-block;"></span>Inactivo</span>';
-        row += '<td class="hide-on-small-only" style="padding:0.75rem 1rem;">' + estadoBadge + '</td>';
-
-        row += '<td class="hide-on-small-only" style="padding:0.75rem 1rem;font-size:0.85rem;font-family:monospace;">' + $('<span>').text(u.user_name || '').html() + '</td>';
-
-        row += '<td style="padding:0.75rem 1rem;text-align:right;white-space:nowrap;">';
-        row += '<a href="?pagina=roles" class="btn-floating waves-effect waves-light indigo tooltipped" data-position="top" data-tooltip="Roles y permisos" style="width:36px;height:36px;line-height:36px;"><i class="material-icons" style="font-size:1rem;">shield</i></a>';
-        row += '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-usuario" data-id="' + u.id + '" data-position="left" data-tooltip="Editar usuario" style="margin-left:4px;"><i class="material-icons">edit</i></button>';
-        if (!isSelf) {
-            row += activo
-                ? '<button class="btn-floating waves-effect waves-light amber darken-2 tooltipped btn-estado-usuario" data-id="' + u.id + '" data-activo="1" data-position="left" data-tooltip="Desactivar" style="margin-left:4px;"><i class="material-icons">power_settings_new</i></button>'
-                : '<button class="btn-floating waves-effect waves-light teal tooltipped btn-estado-usuario" data-id="' + u.id + '" data-activo="0" data-position="left" data-tooltip="Activar" style="margin-left:4px;"><i class="material-icons">play_arrow</i></button>';
-            row += '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-usuario" data-id="' + u.id + '" data-nombre="' + $('<span>').text(u.nombre + ' ' + u.apellido).html() + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
-        }
-        row += '</td></tr>';
-
-        return row;
-    }
 
     function refrescarKPI() {
         EIS.ajax.get(API + 'kpis', {
@@ -52,28 +15,9 @@ $(function () {
         });
     }
 
+    // La tabla es server-side: el servidor envía solo la página visible.
     function refrescarTabla() {
-        EIS.ajax.get(API + 'listar', {
-            showServerError: false,
-            onSuccess: function (r) {
-            var tbody = $('#tabla-usuarios tbody');
-            tbody.empty();
-
-            if (!r.data || r.data.length === 0) {
-                tbody.html(EIS.filaVacia(6, 'people_outline', 'No hay usuarios registrados'));
-                EIS.datatableRefresh('#tabla-usuarios');
-                return;
-            }
-
-            $.each(r.data, function (i, u) {
-                tbody.append(buildUserRow(u));
-            });
-
-            $('.tooltipped').tooltip();
-            EIS.datatableRefresh('#tabla-usuarios');
-            },
-            errorMessage: 'No se pudieron cargar los usuarios. Intenta de nuevo.'
-        });
+        EIS.datatableReload('#tabla-usuarios');
     }
 
     function cargarRoles() {
@@ -95,18 +39,10 @@ $(function () {
         });
     }
 
+    // La búsqueda global la maneja EIS.datatableWireSearch y el filtro de
+    // rol se envía al servidor como parámetro extra en cada petición.
     function aplicarFiltro() {
-        if (!(window.jQuery && $.fn.DataTable)) return;
-        var dt = $('#tabla-usuarios').DataTable();
-        if (!dt) return;
-        dt.search($('#searchUsuario').val() || '');
-        $.fn.dataTable.ext.search.push(function (settings, row, idx) {
-            var rol = $('#filterRol').val() || '';
-            if (!rol) return true;
-            return $(settings.aoData[idx].nTr).attr('data-rol') === rol;
-        });
-        dt.draw();
-        $.fn.dataTable.ext.search.pop();
+        refrescarTabla();
     }
 
     function abrirNuevo() {
@@ -219,8 +155,54 @@ $(function () {
 
     cargarRoles();
     refrescarKPI();
-    refrescarTabla();
     $('.modal').modal();
     $('.tooltipped').tooltip();
-    EIS.datatable('#tabla-usuarios');
+
+    EIS.datatableServer('#tabla-usuarios', {
+        url: API + 'dt',
+        ajaxData: function () {
+            return { rol: $('#filterRol').val() || '' };
+        },
+        columns: [
+            { data: null, render: function (d, type, u) {
+                var selfId = (window.EIS && window.EIS.userId) || 0;
+                var isSelf = String(u.id) === String(selfId);
+                var inits = $('<span>').text(((u.nombre || '?')[0] + ((u.apellido || '?')[0] || '')).toUpperCase()).html();
+                return '<div style="display:flex;align-items:center;gap:0.75rem;">'
+                    + '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#7b1fa2,#ba68c8);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:700;font-size:0.8rem;">' + inits + '</div>'
+                    + '<div><div style="font-weight:600;font-size:0.9rem;">' + $('<span>').text(u.nombre || '').html() + ' ' + $('<span>').text(u.apellido || '').html()
+                    + (isSelf ? ' <span style="font-size:0.7rem;color:var(--text-muted);">(tú)</span>' : '') + '</div></div></div>';
+            } },
+            { data: 'email', render: function (d) { return $('<span>').text(d || '-').html(); } },
+            { data: 'rol_nombre', render: function (d) { return '<span class="badge-rol">' + $('<span>').text(d || 'Sin rol').html() + '</span>'; } },
+            { data: 'activo', render: function (d) {
+                return d === '1'
+                    ? '<span style="display:inline-flex;align-items:center;gap:0.3rem;background:rgba(46,160,67,0.12);color:#2ea043;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.75rem;font-weight:600;"><span style="width:7px;height:7px;border-radius:50%;background:#2ea043;display:inline-block;"></span>Activo</span>'
+                    : '<span style="display:inline-flex;align-items:center;gap:0.3rem;background:rgba(158,54,54,0.12);color:#9e3636;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.75rem;font-weight:600;"><span style="width:7px;height:7px;border-radius:50%;background:#9e3636;display:inline-block;"></span>Inactivo</span>';
+            } },
+            { data: 'username', render: function (d) { return $('<span>').text(d || '').html(); } },
+            { data: null, orderable: false, searchable: false, render: function (d, type, u) {
+                var selfId = (window.EIS && window.EIS.userId) || 0;
+                var isSelf = String(u.id) === String(selfId);
+                var activo = u.activo === '1';
+                var nombre = $('<span>').text((u.nombre || '') + ' ' + (u.apellido || '')).html();
+                var html = '<a href="?pagina=roles" class="btn-floating waves-effect waves-light indigo tooltipped" data-position="top" data-tooltip="Roles y permisos" style="width:36px;height:36px;line-height:36px;"><i class="material-icons" style="font-size:1rem;">shield</i></a>'
+                    + '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-usuario" data-id="' + u.id + '" data-position="left" data-tooltip="Editar usuario" style="margin-left:4px;"><i class="material-icons">edit</i></button>';
+                if (!isSelf) {
+                    html += activo
+                        ? '<button class="btn-floating waves-effect waves-light amber darken-2 tooltipped btn-estado-usuario" data-id="' + u.id + '" data-activo="1" data-position="left" data-tooltip="Desactivar" style="margin-left:4px;"><i class="material-icons">power_settings_new</i></button>'
+                        : '<button class="btn-floating waves-effect waves-light teal tooltipped btn-estado-usuario" data-id="' + u.id + '" data-activo="0" data-position="left" data-tooltip="Activar" style="margin-left:4px;"><i class="material-icons">play_arrow</i></button>';
+                    html += '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-usuario" data-id="' + u.id + '" data-nombre="' + nombre + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
+                }
+                return html;
+            } }
+        ],
+        createdRow: function (row, u) {
+            $(row).attr('data-id', u.id).attr('data-rol', u.fk_rol_usuario || '');
+        },
+        drawCallback: function () {
+            var info = this.api().page.info();
+            $('#countUsuarios').text(info.recordsDisplay);
+        }
+    });
 });

@@ -21,6 +21,7 @@ class AsesoriaController extends BaseController
 
         try {
             match ($action) {
+                'dt'         => $this->setDataTable(),
                 'listar'     => $this->setListar(),
                 'detalle'    => $this->setDetalle(),
                 'buscar'     => $this->setBuscar(),
@@ -40,6 +41,12 @@ class AsesoriaController extends BaseController
             Logger::error($e, 'Asesorías');
             $this->jsonFallo('Ocurrió un error interno. Intenta de nuevo.');
         }
+    }
+
+    /** Historial paginado para DataTables (server-side). */
+    private function setDataTable(): void
+    {
+        $this->jsonDatos($this->getModel()->listarDataTable($this->tablaDatos()));
     }
 
     private function setListar(): void

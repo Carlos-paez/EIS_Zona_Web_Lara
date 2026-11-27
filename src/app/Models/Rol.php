@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Core\Logger;
 use App\Core\Model;
 use App\Core\Permisos;
-use App\Core\Validator;
 use PDO;
 
 class Rol extends Model
@@ -13,10 +12,6 @@ class Rol extends Model
     private int $id = 0;
     private string $nombreRol = '';
     private string $descripcion = '';
-
-    private const MIN_NOMBRE_ROL = 2;
-    private const MAX_NOMBRE_ROL = 50;
-    private const MAX_DESCRIPCION = 500;
 
     public function getId(): int
     {
@@ -40,23 +35,12 @@ class Rol extends Model
 
     public function setDescripcion(string $descripcion): void
     {
-        $descripcion = $this->sanitizeString($descripcion);
-        $this->validateLength($descripcion, 'descripción', self::MAX_DESCRIPCION);
-        $this->validarSinControl($descripcion, 'descripción');
-        if ($descripcion !== '') {
-            $this->validatePattern($descripcion, Validator::patron('aplicacion.descripcion'), 'La descripción contiene caracteres no permitidos');
-        }
-        $this->descripcion = $descripcion;
+        $this->descripcion = $this->sanitizeString($descripcion);
     }
 
     public function setNombreRol(string $nombreRol): void
     {
-        $nombreRol = $this->sanitizeString($nombreRol);
-        $this->validateNotEmpty($nombreRol, 'nombre de rol');
-        $this->validateMinLength($nombreRol, 'nombre de rol', self::MIN_NOMBRE_ROL);
-        $this->validateLength($nombreRol, 'nombre de rol', self::MAX_NOMBRE_ROL);
-        $this->validatePattern($nombreRol, Validator::patron('aplicacion.nombre_rol'), 'El nombre del rol contiene caracteres no permitidos');
-        $this->nombreRol = $nombreRol;
+        $this->nombreRol = $this->sanitizeString($nombreRol);
     }
 
     public function toArray(): array
@@ -175,9 +159,6 @@ class Rol extends Model
     public function guardarPermisosRol(int $rol_id, array $permiso_ids): bool
     {
         $rol_id = $this->sanitizeInt($rol_id);
-        if ($rol_id <= 0) {
-            throw new \InvalidArgumentException('El identificador del rol no es válido.');
-        }
         if (!$this->existeEnTabla('roles', $rol_id)) {
             throw new \InvalidArgumentException('El rol seleccionado no existe.');
         }
@@ -245,9 +226,6 @@ class Rol extends Model
         $usuario_id = $this->sanitizeInt($usuario_id);
         $rol_id = $this->sanitizeInt($rol_id);
 
-        if ($usuario_id <= 0 || $rol_id <= 0) {
-            throw new \InvalidArgumentException('Los datos no son válidos.');
-        }
         if (!$this->existeEnTabla('usuarios', $usuario_id)) {
             throw new \InvalidArgumentException('El usuario seleccionado no existe.');
         }

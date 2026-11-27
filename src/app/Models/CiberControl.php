@@ -3,19 +3,11 @@
 namespace App\Models;
 
 use App\Core\Model;
-use App\Core\Validator;
 use App\Models\Cliente;
 use PDO;
 
 class CiberControl extends Model
 {
-    private const MAX_CEDULA     = 20;
-    private const MAX_NOMBRE     = 100;
-    private const MAX_APELLIDO   = 100;
-    private const MAX_DIRECCION  = 500;
-    private const MAX_TELEFONO   = 20;
-    private const MAX_TIEMPO_USO = 50;
-
     /**
      * Lista las estaciones (activos de cybercafé) activas con su estado actual.
      * Una estación está "ocupada" si tiene una sesión sin finalizar.
@@ -144,41 +136,9 @@ class CiberControl extends Model
         $telefono  = $this->sanitizeString($telefono);
         $tiempoUso = $this->sanitizeString($tiempoUso);
 
-        $this->validateNotEmpty($ciudadano, 'nombre del cliente');
-        $this->validateNotEmpty($cedula, 'cédula');
-        $this->validateLength($cedula, 'cédula', self::MAX_CEDULA);
-        $this->validateMinLength($cedula, 'cédula', 5);
-        $this->validatePattern($cedula, Validator::patron('identificacion_venezuela.cedula_venezolana'), 'La cédula no tiene un formato válido');
-        $this->validateLength($ciudadano, 'nombre del cliente', self::MAX_NOMBRE);
-        $this->validateLength($direccion, 'dirección', self::MAX_DIRECCION);
-        if ($direccion !== '') {
-            $this->validatePattern($direccion, Validator::patron('aplicacion.direccion'), 'La dirección contiene caracteres no permitidos');
-        }
-        $this->validateLength($telefono, 'teléfono', self::MAX_TELEFONO);
-        $this->validateTelefono($telefono, 'teléfono');
-        $this->validateLength($tiempoUso, 'tiempo de uso', self::MAX_TIEMPO_USO);
-
-        if ($activoId <= 0 || $tarifaId <= 0) {
-            throw new \InvalidArgumentException('La estación y la tarifa son obligatorias.');
-        }
-        if ($tiempoUso === '' || !preg_match(Validator::patron('aplicacion.tiempo_uso_hms'), $tiempoUso)) {
-            throw new \InvalidArgumentException('El tiempo de uso debe tener el formato HH:MM:SS.');
-        }
-        [$h, $m, $s] = array_map('intval', explode(':', $tiempoUso));
-        if ($m > 59 || $s > 59) {
-            throw new \InvalidArgumentException('El tiempo de uso debe tener minutos y segundos entre 00 y 59.');
-        }
-
         $nombre_partes = explode(' ', $ciudadano, 2);
         $nombre        = $nombre_partes[0];
         $apellido      = $nombre_partes[1] ?? '';
-
-        if (mb_strlen($nombre) < 2 || mb_strlen($nombre) > self::MAX_NOMBRE) {
-            throw new \InvalidArgumentException('El nombre del cliente debe tener entre 2 y ' . self::MAX_NOMBRE . ' caracteres.');
-        }
-        if ($apellido !== '' && mb_strlen($apellido) > self::MAX_APELLIDO) {
-            throw new \InvalidArgumentException('El apellido no puede superar los ' . self::MAX_APELLIDO . ' caracteres.');
-        }
 
         try {
             $this->getDb()->beginTransaction();
@@ -283,15 +243,6 @@ class CiberControl extends Model
         $descripcion = $this->sanitizeString($descripcion);
         $activa      = $activa ? 1 : 0;
 
-        $this->validateNotEmpty($marca, 'marca');
-        $this->validateLength($marca, 'marca', 100);
-        $this->validarLibre($marca, 'marca', 2, 100);
-        if ($descripcion !== '') {
-            $this->validateLength($descripcion, 'descripción', 1000);
-            $this->validarSinControl($descripcion, 'descripción');
-            $this->validatePattern($descripcion, Validator::patron('aplicacion.descripcion'), 'La descripción contiene caracteres no permitidos');
-        }
-
         if ($tipoActivoId <= 0 || !$this->existeTipoActivo($tipoActivoId)) {
             throw new \InvalidArgumentException('Debes seleccionar un tipo de PC válido.');
         }
@@ -336,18 +287,6 @@ class CiberControl extends Model
         $descripcion = $this->sanitizeString($descripcion);
         $activa      = $activa ? 1 : 0;
 
-        $this->validateNotEmpty($marca, 'marca');
-        $this->validateLength($marca, 'marca', 100);
-        $this->validarLibre($marca, 'marca', 2, 100);
-        if ($descripcion !== '') {
-            $this->validateLength($descripcion, 'descripción', 1000);
-            $this->validarSinControl($descripcion, 'descripción');
-            $this->validatePattern($descripcion, Validator::patron('aplicacion.descripcion'), 'La descripción contiene caracteres no permitidos');
-        }
-
-        if ($id <= 0) {
-            throw new \InvalidArgumentException('El identificador no es válido.');
-        }
         if ($tipoActivoId <= 0 || !$this->existeTipoActivo($tipoActivoId)) {
             throw new \InvalidArgumentException('Debes seleccionar un tipo de PC válido.');
         }
@@ -467,9 +406,6 @@ class CiberControl extends Model
     public function finalizarSesion(int $sesionId): bool
     {
         $sesionId = $this->sanitizeInt($sesionId);
-        if ($sesionId <= 0) {
-            throw new \InvalidArgumentException('El identificador de la sesión no es válido.');
-        }
 
         $stmt = $this->getDb()->prepare("UPDATE sesion_ciber SET finalizada = 1 WHERE id = ? AND finalizada = 0");
         $stmt->bindParam(1, $sesionId, PDO::PARAM_INT);

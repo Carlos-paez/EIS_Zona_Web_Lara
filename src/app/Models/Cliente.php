@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
+use App\Core\DataTable;
 use App\Core\Model;
-use App\Core\Validator;
 use PDO;
 
 class Cliente extends Model
@@ -14,15 +14,6 @@ class Cliente extends Model
     private string $apellido = '';
     private string $direccion = '';
     private string $telefono = '';
-
-    private const MIN_CEDULA    = 5;
-    private const MAX_CEDULA    = 20;
-    private const MIN_NOMBRE    = 2;
-    private const MAX_NOMBRE    = 100;
-    private const MIN_APELLIDO  = 2;
-    private const MAX_APELLIDO  = 100;
-    private const MAX_DIRECCION = 500;
-    private const MAX_TELEFONO  = 20;
 
     public function getId(): int
     {
@@ -41,12 +32,7 @@ class Cliente extends Model
 
     public function setCedula(string $cedula): void
     {
-        $cedula = $this->sanitizeString($cedula);
-        $this->validateNotEmpty($cedula, 'cédula');
-        $this->validateMinLength($cedula, 'cédula', self::MIN_CEDULA);
-        $this->validateLength($cedula, 'cédula', self::MAX_CEDULA);
-        $this->validatePattern($cedula, Validator::patron('identificacion_venezuela.cedula_venezolana'), 'La cédula no tiene un formato válido');
-        $this->cedula = $cedula;
+        $this->cedula = $this->sanitizeString($cedula);
     }
 
     public function getNombre(): string
@@ -56,12 +42,7 @@ class Cliente extends Model
 
     public function setNombre(string $nombre): void
     {
-        $nombre = $this->sanitizeString($nombre);
-        $this->validateNotEmpty($nombre, 'nombre');
-        $this->validateMinLength($nombre, 'nombre', self::MIN_NOMBRE);
-        $this->validateLength($nombre, 'nombre', self::MAX_NOMBRE);
-        $this->validarLibre($nombre, 'nombre');
-        $this->nombre = $nombre;
+        $this->nombre = $this->sanitizeString($nombre);
     }
 
     public function getApellido(): string
@@ -71,9 +52,6 @@ class Cliente extends Model
 
     public function setApellido(string $apellido): void
     {
-        $apellido = $this->sanitizeString($apellido);
-        $this->validateNotEmpty($apellido, 'apellido');
-        $this->validateMinLength($apellido, 'apellido', self::MIN_APELLIDO);
         $this->setApellidoOpcional($apellido);
     }
 
@@ -84,10 +62,7 @@ class Cliente extends Model
      */
     public function setApellidoOpcional(string $apellido): void
     {
-        $apellido = $this->sanitizeString($apellido);
-        $this->validateLength($apellido, 'apellido', self::MAX_APELLIDO);
-        $this->validarLibre($apellido, 'apellido');
-        $this->apellido = $apellido;
+        $this->apellido = $this->sanitizeString($apellido);
     }
 
     public function getDireccion(): string
@@ -97,13 +72,7 @@ class Cliente extends Model
 
     public function setDireccion(string $direccion): void
     {
-        $direccion = $this->sanitizeString($direccion);
-        $this->validateLength($direccion, 'dirección', self::MAX_DIRECCION);
-        $this->validarSinControl($direccion, 'dirección');
-        if ($direccion !== '') {
-            $this->validatePattern($direccion, Validator::patron('aplicacion.direccion'), 'La dirección contiene caracteres no permitidos');
-        }
-        $this->direccion = $direccion;
+        $this->direccion = $this->sanitizeString($direccion);
     }
 
     public function getTelefono(): string
@@ -113,10 +82,7 @@ class Cliente extends Model
 
     public function setTelefono(string $telefono): void
     {
-        $telefono = $this->sanitizeString($telefono);
-        $this->validateLength($telefono, 'teléfono', self::MAX_TELEFONO);
-        $this->validateTelefono($telefono, 'teléfono');
-        $this->telefono = $telefono;
+        $this->telefono = $this->sanitizeString($telefono);
     }
 
     public function toArray(): array
@@ -147,6 +113,35 @@ class Cliente extends Model
     {
         $stmt = $this->getDb()->query("SELECT id, cedula, nombre, apellido, direccion, telefono FROM clientes WHERE activo = 1 ORDER BY nombre");
         return $stmt->fetchAll();
+    }
+
+    /**
+     * Listado paginado para DataTables (server-side). Las columnas
+     * buscables y ordenables se declaran aquí, nunca llegan del cliente.
+     */
+    public function listarDataTable(DataTable $tabla): array
+    {
+        return $tabla->responder(
+            $this->getDb(),
+            'FROM clientes c',
+            'c.activo = 1',
+            [
+                'c.id',
+                'c.cedula',
+                'c.nombre',
+                'c.apellido',
+                'c.direccion',
+                'c.telefono',
+            ],
+            [
+                1 => 'c.cedula',
+                2 => 'c.nombre',
+                3 => 'c.apellido',
+                4 => 'c.direccion',
+                5 => 'c.telefono',
+            ],
+            'c.nombre ASC, c.id ASC'
+        );
     }
 
     public function obtenerClientePorId(int $id): array|false

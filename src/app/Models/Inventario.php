@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
+use App\Core\DataTable;
 use App\Core\Model;
-use App\Core\Validator;
 use PDO;
 
 class Inventario extends Model
@@ -17,12 +17,6 @@ class Inventario extends Model
     private float $precioCompra = 0.0;
     private float $precioVenta = 0.0;
     private int $fkCategoria = 0;
-
-    private const MIN_CODIGO      = 1;
-    private const MAX_CODIGO      = 50;
-    private const MIN_NOMBRE      = 2;
-    private const MAX_NOMBRE      = 100;
-    private const MAX_DESCRIPCION = 1000;
 
     public function getId(): int
     {
@@ -41,12 +35,7 @@ class Inventario extends Model
 
     public function setCodigo(string $codigo): void
     {
-        $codigo = $this->sanitizeString($codigo);
-        $this->validateNotEmpty($codigo, 'código');
-        $this->validateMinLength($codigo, 'código', self::MIN_CODIGO);
-        $this->validateLength($codigo, 'código', self::MAX_CODIGO);
-        $this->validatePattern($codigo, Validator::patron('aplicacion.codigo_producto'), 'El código del producto contiene caracteres no permitidos');
-        $this->codigo = $codigo;
+        $this->codigo = $this->sanitizeString($codigo);
     }
 
     public function getNombre(): string
@@ -56,11 +45,7 @@ class Inventario extends Model
 
     public function setNombre(string $nombre): void
     {
-        $nombre = $this->sanitizeString($nombre);
-        $this->validateNotEmpty($nombre, 'nombre');
-        $this->validateMinLength($nombre, 'nombre', self::MIN_NOMBRE);
-        $this->validateLength($nombre, 'nombre', self::MAX_NOMBRE);
-        $this->nombre = $nombre;
+        $this->nombre = $this->sanitizeString($nombre);
     }
 
     public function getDescripcion(): string
@@ -70,13 +55,7 @@ class Inventario extends Model
 
     public function setDescripcion(string $descripcion): void
     {
-        $descripcion = $this->sanitizeString($descripcion);
-        $this->validateLength($descripcion, 'descripción', self::MAX_DESCRIPCION);
-        $this->validarSinControl($descripcion, 'descripción');
-        if ($descripcion !== '') {
-            $this->validatePattern($descripcion, Validator::patron('aplicacion.descripcion'), 'La descripción contiene caracteres no permitidos');
-        }
-        $this->descripcion = $descripcion;
+        $this->descripcion = $this->sanitizeString($descripcion);
     }
 
     public function getStock(): int
@@ -86,11 +65,7 @@ class Inventario extends Model
 
     public function setStock(int $stock): void
     {
-        $stock = $this->sanitizeInt($stock);
-        if ($stock < 0) {
-            throw new \InvalidArgumentException('El stock no puede ser negativo.');
-        }
-        $this->stock = $stock;
+        $this->stock = $this->sanitizeInt($stock);
     }
 
     public function getStockMinimo(): int
@@ -100,11 +75,7 @@ class Inventario extends Model
 
     public function setStockMinimo(int $stockMinimo): void
     {
-        $stockMinimo = $this->sanitizeInt($stockMinimo);
-        if ($stockMinimo < 1) {
-            throw new \InvalidArgumentException('El stock mínimo debe ser al menos 1.');
-        }
-        $this->stockMinimo = $stockMinimo;
+        $this->stockMinimo = $this->sanitizeInt($stockMinimo);
     }
 
     public function getPrecioCompra(): float
@@ -114,11 +85,7 @@ class Inventario extends Model
 
     public function setPrecioCompra(float $precioCompra): void
     {
-        $precioCompra = $this->sanitizeFloat($precioCompra);
-        if ($precioCompra < 0.0) {
-            throw new \InvalidArgumentException('El costo de compra no puede ser negativo.');
-        }
-        $this->precioCompra = $precioCompra;
+        $this->precioCompra = $this->sanitizeFloat($precioCompra);
     }
 
     public function getPrecioVenta(): float
@@ -128,7 +95,6 @@ class Inventario extends Model
 
     public function setPrecioVenta(float $precioVenta): void
     {
-        $this->validatePositive($precioVenta, 'precio de venta');
         $this->precioVenta = $this->sanitizeFloat($precioVenta);
     }
 
@@ -213,6 +179,42 @@ class Inventario extends Model
             ORDER BY p.nombre
         ");
         return $stmt->fetchAll();
+    }
+
+    /**
+     * Productos paginados para DataTables. La columna "Estado" se calcula
+     * en SQL para que el filtro del frontend se aplique en el servidor.
+     */
+    public function listarDataTable(DataTable $tabla): array
+    {
+        $estado = "CASE WHEN p.stock <= 0 THEN 'Sin stock' "
+            . "WHEN p.stock <= p.stock_minimo THEN 'Crítico' ELSE 'OK' END";
+
+        return $tabla->responder(
+            $this->getDb(),
+            'FROM productos p LEFT JOIN categoria c ON p.fk_categoria = c.id',
+            'p.activo = 1',
+            [
+                'p.nombre',
+                'p.codigo',
+                'p.precio_venta',
+                'p.stock',
+                $estado . ' AS estado',
+                'p.id AS id',
+                'p.stock_minimo AS stock_minimo',
+                'c.nombre_categoria AS categoria',
+            ],
+            [
+                0 => 'p.nombre',
+                1 => 'p.codigo',
+                // El <select> envía valores en minúscula ("ok", "crítico",
+                // "sin stock"); se normaliza para que la comparación exacta
+                // no dependa de la colación de la base de datos.
+                4 => 'LOWER(' . $estado . ')',
+                6 => 'c.nombre_categoria',
+            ],
+            'p.nombre ASC, p.id ASC'
+        );
     }
 
     public function obtenerProductoPorId(int $id): array|false
@@ -354,8 +356,6 @@ class Inventario extends Model
     public function crearCategoria(string $nombre): bool
     {
         $nombre = $this->sanitizeString($nombre);
-        $this->validateNotEmpty($nombre, 'nombre de categoría');
-        $this->validateLength($nombre, 'nombre de categoría', self::MAX_NOMBRE);
         $sql = "INSERT INTO categoria (nombre_categoria) VALUES (?)";
         $stmt = $this->getDb()->prepare($sql);
         $stmt->bindParam(1, $nombre, PDO::PARAM_STR);
@@ -366,8 +366,6 @@ class Inventario extends Model
     {
         $id = $this->sanitizeInt($id);
         $nombre = $this->sanitizeString($nombre);
-        $this->validateNotEmpty($nombre, 'nombre de categoría');
-        $this->validateLength($nombre, 'nombre de categoría', self::MAX_NOMBRE);
         $sql = "UPDATE categoria SET nombre_categoria = ? WHERE id = ?";
         $stmt = $this->getDb()->prepare($sql);
         $stmt->bindParam(1, $nombre, PDO::PARAM_STR);

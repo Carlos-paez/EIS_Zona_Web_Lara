@@ -507,6 +507,114 @@ EIS.datatableDestroy = function (selector) {
     }
 };
 
+// ---------------------------------------------------------------------
+// EIS.datatableServer(selector, opts)
+// Inicializa DataTables en modo serverSide contra un endpoint del sistema.
+// La paginación, búsqueda global, filtro por columna y ordenación se
+// resuelven en PHP: el navegador solo recibe la página visible.
+//
+// El backend responde { success:true, data:{ draw, recordsTotal,
+// recordsFiltered, data:[...] } }. dataFilter extrae ese payload para
+// entregárselo a DataTables en el formato nativo del protocolo.
+//
+// Opciones propias:
+//   url       - endpoint ?pagina=modulo&action=dt
+//   ajaxData  - función(d) => parámetros extra enviados al servidor
+//   columns   - definiciones estándar de DataTables (data/render/orderable)
+// ---------------------------------------------------------------------
+EIS.datatableServer = function (selector, opts) {
+    opts = opts || {};
+    var $table = $(selector);
+    if (!$table.length) return null;
+    if ($.fn.DataTable && $.fn.DataTable.isDataTable($table)) {
+        return $table.DataTable();
+    }
+
+    // La fila "Cargando..." no debe contar como fila de datos.
+    $table.find('tbody tr').each(function () {
+        if ($(this).find('td[colspan]').length) $(this).remove();
+    });
+
+    var ultimoDraw = 0;
+    var drawUsuario = typeof opts.drawCallback === 'function' ? opts.drawCallback : null;
+
+    var defaults = {
+        processing: true,
+        serverSide: true,
+        pageLength: 10,
+        lengthMenu: [5, 10, 25, 50],
+        orderClasses: false,
+        order: [],
+        searching: true,
+        paging: true,
+        info: true,
+        ajax: {
+            url: opts.url,
+            type: 'GET',
+            data: function (d) {
+                ultimoDraw = d.draw;
+                if (typeof opts.ajaxData === 'function') {
+                    $.extend(d, opts.ajaxData(d) || {});
+                }
+            },
+            dataFilter: function (raw) {
+                var respuesta;
+                try {
+                    respuesta = JSON.parse(raw);
+                } catch (e) {
+                    return raw;
+                }
+                var payload = (respuesta && respuesta.success !== false)
+                    ? respuesta.data
+                    : null;
+                if (!payload || typeof payload.recordsFiltered === 'undefined') {
+                    return JSON.stringify({
+                        draw: ultimoDraw,
+                        recordsTotal: 0,
+                        recordsFiltered: 0,
+                        data: [],
+                        error: (respuesta && respuesta.error) || 'No se pudieron cargar los datos.'
+                    });
+                }
+                return JSON.stringify(payload);
+            },
+            error: function (xhr) {
+                if (xhr && xhr.status === 403 && typeof EIS.toast === 'function') {
+                    EIS.toast('No tienes permisos para consultar estos datos.', 'red', 'error');
+                }
+            }
+        },
+        drawCallback: function () {
+            if (window.M && M.Tooltip) {
+                try { $table.find('.tooltipped').tooltip(); } catch (e) {}
+            }
+            if (drawUsuario) drawUsuario.apply(this, arguments);
+        }
+    };
+
+    var config = $.extend(true, {}, defaults, opts);
+    delete config.url;
+    delete config.ajaxData;
+    config.drawCallback = defaults.drawCallback;
+
+    return $table.DataTable(config);
+};
+
+// ---------------------------------------------------------------------
+// EIS.datatableReload(selector, resetPaging)
+// Recarga una tabla server-side tras crear/editar/eliminar registros.
+// Por defecto vuelve a la primera página para que el cambio sea visible.
+// ---------------------------------------------------------------------
+EIS.datatableReload = function (selector, resetPaging) {
+    var $table = $(selector);
+    if (!$table.length || !$.fn.DataTable || !$.fn.DataTable.isDataTable($table)) {
+        return null;
+    }
+    var dt = $table.DataTable();
+    dt.ajax.reload(null, resetPaging !== false);
+    return dt;
+};
+
 // =====================================================================
 // SPINNER GLOBAL DE CARGA (3D TOWER LOADER)
 // Provee control programático y automático para todas las peticiones

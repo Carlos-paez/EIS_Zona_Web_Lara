@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
+use App\Core\DataTable;
 use App\Core\Model;
-use App\Core\Validator;
 use PDO;
 
 class ProveedorGestion extends Model
@@ -13,13 +13,6 @@ class ProveedorGestion extends Model
     private string $nombre = '';
     private string $email = '';
     private string $telefono = '';
-
-    private const MIN_RIF      = 5;
-    private const MAX_RIF      = 20;
-    private const MIN_NOMBRE   = 2;
-    private const MAX_NOMBRE   = 100;
-    private const MAX_EMAIL    = 100;
-    private const MAX_TELEFONO = 20;
 
     public function getId(): int
     {
@@ -38,12 +31,7 @@ class ProveedorGestion extends Model
 
     public function setRif(string $rif): void
     {
-        $rif = $this->sanitizeString($rif);
-        $this->validateNotEmpty($rif, 'RIF');
-        $this->validateMinLength($rif, 'RIF', self::MIN_RIF);
-        $this->validateLength($rif, 'RIF', self::MAX_RIF);
-        $this->validatePattern($rif, Validator::patron('identificacion_venezuela.rif_venezolano'), 'El RIF no tiene un formato válido');
-        $this->rif = $rif;
+        $this->rif = $this->sanitizeString($rif);
     }
 
     public function getNombre(): string
@@ -53,12 +41,7 @@ class ProveedorGestion extends Model
 
     public function setNombre(string $nombre): void
     {
-        $nombre = $this->sanitizeString($nombre);
-        $this->validateNotEmpty($nombre, 'nombre');
-        $this->validateMinLength($nombre, 'nombre', self::MIN_NOMBRE);
-        $this->validateLength($nombre, 'nombre', self::MAX_NOMBRE);
-        $this->validarLibre($nombre, 'nombre');
-        $this->nombre = $nombre;
+        $this->nombre = $this->sanitizeString($nombre);
     }
 
     public function getEmail(): string
@@ -68,14 +51,7 @@ class ProveedorGestion extends Model
 
     public function setEmail(string $email): void
     {
-        $email = $this->sanitizeString($email);
-        if ($email !== '') {
-            if (!$this->validateEmail($email)) {
-                throw new \InvalidArgumentException('El formato del correo electrónico no es válido.');
-            }
-            $this->validateLength($email, 'email', self::MAX_EMAIL);
-        }
-        $this->email = $email;
+        $this->email = $this->sanitizeString($email);
     }
 
     public function getTelefono(): string
@@ -85,10 +61,7 @@ class ProveedorGestion extends Model
 
     public function setTelefono(string $telefono): void
     {
-        $telefono = $this->sanitizeString($telefono);
-        $this->validateLength($telefono, 'teléfono', self::MAX_TELEFONO);
-        $this->validateTelefono($telefono, 'teléfono');
-        $this->telefono = $telefono;
+        $this->telefono = $this->sanitizeString($telefono);
     }
 
     public function toArray(): array
@@ -117,6 +90,30 @@ class ProveedorGestion extends Model
     {
         $stmt = $this->getDb()->query("SELECT id, rif, nombre, email, telefono FROM proveedores WHERE activo = 1 ORDER BY nombre");
         return $stmt->fetchAll();
+    }
+
+    /** Listado paginado de proveedores para DataTables (server-side). */
+    public function listarDataTable(DataTable $tabla): array
+    {
+        return $tabla->responder(
+            $this->getDb(),
+            'FROM proveedores pr',
+            'pr.activo = 1',
+            [
+                'pr.nombre',
+                'pr.rif',
+                'pr.email',
+                'pr.telefono',
+                'pr.id AS id',
+            ],
+            [
+                0 => 'pr.nombre',
+                1 => 'pr.rif',
+                2 => 'pr.email',
+                3 => 'pr.telefono',
+            ],
+            'pr.nombre ASC'
+        );
     }
 
     public function obtenerProveedorPorId(int $id): array|false

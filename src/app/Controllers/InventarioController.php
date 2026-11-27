@@ -17,16 +17,16 @@ class InventarioController extends BaseController
      */
     public function index(): array
     {
-        $model     = $this->getModel();
-        $productos = $this->seguro(fn() => $model->obtenerProductos(), []);
+        $model = $this->getModel();
 
+        // La tabla se carga paginada vía AJAX (?action=dt), así que la vista
+        // inicial solo necesita agregados, no el listado completo.
         return [
-            'productos'      => $productos,
             'totalP'         => $this->seguro(fn() => $model->totalProductos(), 0),
             'critico'        => $this->seguro(fn() => $model->stockCritico(), 0),
             'bajo'           => $this->seguro(fn() => $model->stockBajo(), 0),
             'valor'          => $this->seguro(fn() => $model->valorTotalInventario(), 0),
-            'totalProductos' => count($productos),
+            'totalProductos' => $this->seguro(fn() => $model->totalProductos(), 0),
         ];
     }
 
@@ -38,6 +38,7 @@ class InventarioController extends BaseController
 
         try {
             match ($action) {
+                'dt'                  => $this->setDataTable(),
                 'listar'              => $this->setListar(),
                 'kpis'                => $this->setKpis(),
                 'categorias'          => $this->setCategorias(),
@@ -62,6 +63,12 @@ class InventarioController extends BaseController
             Logger::error($e, 'Inventario');
             $this->jsonError('Ocurrió un error interno. Intenta de nuevo.', null, 500);
         }
+    }
+
+    /** Productos paginados para DataTables (server-side). */
+    private function setDataTable(): void
+    {
+        $this->jsonSuccess($this->getModel()->listarDataTable($this->tablaDatos()));
     }
 
     private function setListar(): void

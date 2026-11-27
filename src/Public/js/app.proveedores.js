@@ -27,51 +27,10 @@ $(function () {
 
     // ================================================================
     // FUNCIÓN: refrescarTabla()
+    // La tabla es server-side: el servidor envía solo la página visible.
     // ================================================================
     function refrescarTabla() {
-        EIS.ajax.get(API + 'listar', {
-            showServerError: false,
-            onSuccess: function (r) {
-            var tbody = $('#tabla-ordenes tbody');
-            tbody.empty();
-
-            if (!r.data || r.data.length === 0) {
-                tbody.html(EIS.filaVacia(6, 'request_quote', 'No hay solicitudes registradas'));
-                $('.result-count').text('0 resultados');
-                return;
-            }
-
-            $.each(r.data, function (i, o) {
-                var color = 'grey';
-                var estado = o.estado || 'Sin estado';
-                var e = estado.toLowerCase();
-                if (e.indexOf('pend') !== -1) color = 'orange';
-                else if (e.indexOf('recib') !== -1) color = 'green';
-                else if (e.indexOf('cancel') !== -1) color = 'red';
-
-                var inits = (o.proveedor_nombre || '?').substring(0, 2).toUpperCase();
-
-                var row = '<tr data-id="' + o.id + '" data-numero="' + $('<span>').text(o.numero_de_orden).html() + '">';
-                row += '<td style="padding:0.75rem 1rem;"><strong>#' + $('<span>').text(o.numero_de_orden).html() + '</strong></td>';
-                row += '<td style="padding:0.75rem 1rem;"><div style="display:flex;align-items:center;gap:0.75rem;"><div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1565c0,#42a5f5);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:700;font-size:0.8rem;">' + inits + '</div><div><div style="font-weight:600;font-size:0.9rem;">' + $('<span>').text(o.proveedor_nombre || 'Sin proveedor').html() + '</div></div></div></td>';
-                row += '<td style="padding:0.75rem 1rem;color:var(--text-muted);font-size:0.85rem;">' + $('<span>').text(o.rif || '-').html() + '</td>';
-                row += '<td style="padding:0.75rem 1rem;font-size:0.85rem;">' + $('<span>').text(o.fecha).html() + '</td>';
-                row += '<td style="padding:0.75rem 1rem;"><span class="new badge ' + color + '" data-badge-caption="">' + $('<span>').text(estado).html() + '</span></td>';
-                row += '<td style="padding:0.75rem 1rem;text-align:right;white-space:nowrap;">';
-                row += '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-orden" data-id="' + o.id + '" data-position="left" data-tooltip="Editar solicitud"><i class="material-icons">edit</i></button>';
-                row += '<button class="btn-floating waves-effect waves-light grey tooltipped btn-ver-orden" data-id="' + o.id + '" data-position="left" data-tooltip="Ver detalles" style="margin-left:4px;"><i class="material-icons">visibility</i></button>';
-                row += '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-orden" data-id="' + o.id + '" data-numero="' + $('<span>').text(o.numero_de_orden).html() + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
-                row += '</td></tr>';
-
-                tbody.append(row);
-            });
-
-            $('.result-count').text(r.data.length + ' resultados');
-            $('.tooltipped').tooltip();
-            EIS.datatableRefresh('#tabla-ordenes');
-            },
-            errorMessage: 'No se pudieron cargar las solicitudes. Intenta de nuevo.'
-        });
+        EIS.datatableReload('#tabla-ordenes');
     }
 
     // ================================================================
@@ -332,7 +291,39 @@ $(function () {
     $('.modal').modal();
     $('.tooltipped').tooltip();
 
-    if (window.EIS && EIS.datatable) {
-        EIS.datatable('#tabla-ordenes');
-    }
+    EIS.datatableServer('#tabla-ordenes', {
+        url: API + 'dt',
+        columns: [
+            { data: 'numero_de_orden', render: function (d) { return '<strong>#' + $('<span>').text(d || '').html() + '</strong>'; } },
+            { data: null, render: function (d, type, o) {
+                var inits = $('<span>').text((o.proveedor_nombre || '?').substring(0, 2).toUpperCase()).html();
+                return '<div style="display:flex;align-items:center;gap:0.75rem;">'
+                    + '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1565c0,#42a5f5);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:700;font-size:0.8rem;">' + inits + '</div>'
+                    + '<div><div style="font-weight:600;font-size:0.9rem;">' + $('<span>').text(o.proveedor_nombre || 'Sin proveedor').html() + '</div></div></div>';
+            } },
+            { data: 'rif', render: function (d) { return $('<span>').text(d || '-').html(); } },
+            { data: 'fecha', render: function (d) { return $('<span>').text(d || '').html(); } },
+            { data: 'estado', render: function (d) {
+                var e = String(d || 'Sin estado').toLowerCase();
+                var color = 'grey';
+                if (e.indexOf('pend') !== -1) color = 'orange';
+                else if (e.indexOf('recib') !== -1) color = 'green';
+                else if (e.indexOf('cancel') !== -1) color = 'red';
+                return '<span class="new badge ' + color + '" data-badge-caption="">' + $('<span>').text(d || 'Sin estado').html() + '</span>';
+            } },
+            { data: null, orderable: false, searchable: false, render: function (d, type, o) {
+                var numero = $('<span>').text(o.numero_de_orden || '').html();
+                return '<button class="btn-floating waves-effect waves-light indigo tooltipped btn-editar-orden" data-id="' + o.id + '" data-position="left" data-tooltip="Editar solicitud"><i class="material-icons">edit</i></button>'
+                    + '<button class="btn-floating waves-effect waves-light grey tooltipped btn-ver-orden" data-id="' + o.id + '" data-position="left" data-tooltip="Ver detalles" style="margin-left:4px;"><i class="material-icons">visibility</i></button>'
+                    + '<button class="btn-floating waves-effect waves-light red tooltipped btn-eliminar-orden" data-id="' + o.id + '" data-numero="' + numero + '" data-position="left" data-tooltip="Eliminar" style="margin-left:4px;"><i class="material-icons">delete</i></button>';
+            } }
+        ],
+        createdRow: function (row, o) {
+            $(row).attr('data-id', o.id).attr('data-numero', $('<span>').text(o.numero_de_orden || '').html());
+        },
+        drawCallback: function () {
+            var info = this.api().page.info();
+            $('.result-count').text(info.recordsDisplay + ' resultados');
+        }
+    });
 });

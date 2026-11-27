@@ -111,7 +111,12 @@ class ReporteController extends BaseController
         $filtros = $this->extraerFiltrosAdicionales();
         $resultado = $this->getModel()->consultar($tipo, $desde, $hasta, $filtros);
         $titulo    = $this->getModel()->nombreTipo($tipo);
-        $meta      = ['tipo' => $tipo, 'desde' => $desde, 'hasta' => $hasta];
+        $meta      = [
+            'tipo'    => $tipo,
+            'desde'   => $desde,
+            'hasta'   => $hasta,
+            'resumen' => $resultado['resumen'] ?? [],
+        ];
 
         match ($formato) {
             'csv'   => Exporter::csv($titulo, $resultado['columnas'], $resultado['filas'], $meta),

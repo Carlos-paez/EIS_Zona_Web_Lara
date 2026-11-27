@@ -69,25 +69,33 @@ class Exporter
     }
 
     /**
-     * Genera un archivo PDF descargable (PDF mínimo y válido, texto + tabla).
+     * Genera un archivo PDF descargable con diseño corporativo.
      *
      * @param string $titulo
      * @param array  $columnas
      * @param array  $filas
-     * @param int    $anchoMax  PyX ancho aproximado de página.
+     * @param array  $meta     tipo, desde, hasta y resumen opcional.
      */
     public static function pdf(string $titulo, array $columnas, array $filas, array $meta = []): void
     {
         $pdf = new PdfBuilder();
-        $pdf->addText($titulo, 14, true);
-        $pdf->addText('Generado: ' . date('d/m/Y H:i'), 10);
-        if (!empty($meta['desde']) || !empty($meta['hasta'])) {
-            $desde = $meta['desde'] ?? '';
-            $hasta = $meta['hasta'] ?? '';
-            $pdf->addText('Periodo: ' . $desde . ' - ' . $hasta, 9);
+        $pdf->setTitulo($titulo);
+        $pdf->setSubtitulo('Reporte estratégico');
+        $pdf->setPeriodo((string)($meta['desde'] ?? ''), (string)($meta['hasta'] ?? ''));
+
+        if (!empty($meta['resumen']) && is_array($meta['resumen'])) {
+            $pdf->addResumen($meta['resumen']);
         }
-        $pdf->addText('');
-        $pdf->addTable($columnas, $filas);
+
+        if ($filas === []) {
+            $pdf->addMensajeVacio();
+        } else {
+            $pdf->addTable($columnas, $filas);
+        }
+
+        $pdf->addNota('Documento generado automáticamente por EIS System · Zona Web Lara. '
+            . 'Los datos reflejan los filtros seleccionados al momento de la exportación.');
+
         self::send("application/pdf", self::nombre($titulo, 'pdf', $meta), $pdf->output());
     }
 

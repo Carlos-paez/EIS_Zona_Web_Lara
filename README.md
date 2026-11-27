@@ -42,6 +42,7 @@ El sistema administra múltiples aspectos de un negocio: ventas (POS), inventari
 - Token **CSRF** único por sesión (`bin2hex(random_bytes(32))`) verificado en todas las mutaciones (`Router::verifyCsrfToken`)
 - Sanitización XSS (escapado en backend y en el render del frontend)
 - **Prepared statements** con PDO (sin emulación) y **bindParam**
+- **Paginación server-side** en los listados de mayor volumen (inventario, clientes, proveedores y órdenes, activos, asesorías y usuarios): el frontend pide `?pagina=<módulo>&action=dt` y `App\Core\DataTable` resuelve búsqueda, filtros de columna, orden y `LIMIT/OFFSET` en SQL; la acción `listar` se conserva para los select/POS que aún la consumen
 - Validación backend estricta de tipos (`App\Core\Validator`) y helpers reutilizables (`App\Core\Model`)
 - Registro de errores sin exponer detalles al usuario: `App\Core\Logger` escribe en `src/logs/errores.md` (errores de PHP, excepciones y fatales vía `index.php`)
 - Barras de búsqueda en los menús desplegables (selects de Materialize) con filtro en tiempo real (`app.selects.js`); corregidas en v4.3 para que el menú ya no se cierre al hacer clic en la barra (bloqueo en fase de captura) ni el typeahead robe el foco (`keydown`/`keyup` con `stopPropagation`)

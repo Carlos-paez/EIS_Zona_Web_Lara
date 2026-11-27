@@ -30,6 +30,7 @@ class ClienteController extends BaseController
 
         try {
             match ($action) {
+                'dt'         => $this->setDataTable(),
                 'listar'     => $this->setListar(),
                 'detalle'    => $this->setDetalle(),
                 'crear'      => $this->setCrear(),
@@ -54,6 +55,12 @@ class ClienteController extends BaseController
             Logger::error($e, 'Clientes');
             $this->jsonError('Ocurrió un error interno. Intenta de nuevo.', null, 500);
         }
+    }
+
+    /** Respuesta server-side para DataTables (solo la página solicitada). */
+    private function setDataTable(): void
+    {
+        $this->jsonSuccess($this->getModel()->listarDataTable($this->tablaDatos()));
     }
 
     private function setListar(): void

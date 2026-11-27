@@ -111,8 +111,33 @@ $(function () {
         'asesoria prevencional'
     ];
 
-    // Arreglo que almacena todas las asesorías cargadas desde el backend
-    var asesoriasRegistradas = [];
+    // El historial se sirve paginado desde el servidor, por lo que no se
+    // mantiene un arreglo local con todas las asesorías.
+
+    // ================================================================
+    // FUNCIÓN: existeCedulaRegistrada(cedula, callback)
+    // PROPÓSITO: Consulta al servidor si ya hay asesorías para una cédula.
+    //            La tabla solo contiene la página visible, así que no sirve
+    //            para detectar clientes existentes.
+    // ================================================================
+    function existeCedulaRegistrada(cedula, callback) {
+        if (!cedula) {
+            callback(false);
+            return;
+        }
+
+        EIS.ajax.get(API + 'buscar', {
+            data: { cedula: cedula },
+            showServerError: false,
+            showNetworkError: false,
+            onSuccess: function (r) {
+                callback(!!(r.data && r.data.length));
+            },
+            onError: function () {
+                callback(false);
+            }
+        });
+    }
 
     // ================================================================
     // FUNCIÓN: normalizarDoc(texto)
@@ -147,61 +172,6 @@ $(function () {
                 $('#asesoriasCountChip span').text(msg);
             },
             errorMessage: 'No se pudieron cargar los indicadores. Intenta de nuevo.'
-        });
-    }
-
-    // ================================================================
-    // FUNCIÓN: actualizarHistorial()
-    // PROPÓSITO: Renderiza la tabla de historial a partir del arreglo
-    //            cargado desde el backend y actualiza contadores.
-    // ================================================================
-    function actualizarHistorial() {
-        var $tbody = $('#asesoriasTableBody');
-        var $empty = $('#asesoriasEmpty');
-
-        if (asesoriasRegistradas.length === 0) {
-            $tbody.html('');
-            $empty.show();
-            $('#totalAsesoriasBadge').text('0');
-            return;
-        }
-
-        $empty.hide();
-        var html = '';
-
-        asesoriasRegistradas.forEach(function (a, i) {
-            // Estado derivado del campo permitido que envía el backend
-            var estado = a.permitido == 1 ? 'Permitido' : 'Denegado';
-            var estadoClass = estado === 'Permitido' ? 'legal-permitido' : 'legal-denegado';
-            var icono = estado === 'Permitido' ? 'check_circle' : 'cancel';
-
-            html += '<tr>'
-                + '<td class="hide-on-small-only">' + (i + 1) + '</td>'
-                + '<td><strong>' + escHtml(a.ciudadano) + '</strong></td>'
-                + '<td class="hide-on-small-only">' + escHtml(a.cedula) + '</td>'
-                + '<td>' + escHtml(a.documento) + '</td>'
-                + '<td><span class="' + estadoClass + '" style="white-space:nowrap;"><i class="material-icons left" style="font-size:0.85rem;margin:0;">' + icono + '</i>' + estado + '</span></td>'
-                + '<td class="hide-on-small-only" style="font-size:0.8rem;color:var(--text-muted);">' + escHtml(a.fecha) + '</td>'
-                + '</tr>';
-        });
-
-        $tbody.html(html);
-        $('#totalAsesoriasBadge').text(asesoriasRegistradas.length);
-
-        EIS.datatableRefresh('#tabla-asesorias');
-    }
-
-    // ================================================================
-    // FUNCIÓN: cargarAsesorias()
-    // PROPÓSITO: Solicita al backend el listado completo de asesorías.
-    // ================================================================
-    function cargarAsesorias() {
-        EIS.ajax.get(API + 'listar', {
-            onSuccess: function (r) {
-                asesoriasRegistradas = r.data || [];
-                actualizarHistorial();
-            },
-            errorMessage: EIS.ERROR_CONEXION
         });
     }
 
@@ -264,30 +234,29 @@ $(function () {
             );
         }
 
-        // Se detecta si la cédula ya existe en el historial (cliente existente)
-        var existeCliente = asesoriasRegistradas.some(function (a) {
-            return a.cedula === cedula;
-        });
-
-        EIS.ajax.form(API + 'crear', $form, {
-            onSuccess: function () {
-                EIS.toast(
-                    existeCliente
-                        ? 'Asesoría registrada. Información del cliente actualizada.'
-                        : 'Asesoría registrada para ' + ciudadano + '.',
-                    'green',
-                    'how_to_reg'
-                );
-                EIS.limpiarErroresFormulario($form);
-                $form[0].reset();
-                limpiarClienteForm();
-                $('#btnRegistrar').prop('disabled', true);
-                $('#btnRegistrar').removeClass('red').addClass('indigo').html('<i class="material-icons left">verified</i>Validar y Registrar');
-                $('label').removeClass('active');
-                cargarAsesorias();
-                refrescarKPI();
-            },
-            errorMessage: EIS.ERROR_CONEXION
+        // El historial es paginado: la comprobación de cliente existente
+        // se hace en el servidor antes de enviar el formulario.
+        existeCedulaRegistrada(cedula, function (existeCliente) {
+            EIS.ajax.form(API + 'crear', $form, {
+                onSuccess: function () {
+                    EIS.toast(
+                        existeCliente
+                            ? 'Asesoría registrada. Información del cliente actualizada.'
+                            : 'Asesoría registrada para ' + ciudadano + '.',
+                        'green',
+                        'how_to_reg'
+                    );
+                    EIS.limpiarErroresFormulario($form);
+                    $form[0].reset();
+                    limpiarClienteForm();
+                    $('#btnRegistrar').prop('disabled', true);
+                    $('#btnRegistrar').removeClass('red').addClass('indigo').html('<i class="material-icons left">verified</i>Validar y Registrar');
+                    $('label').removeClass('active');
+                    EIS.datatableReload('#tabla-asesorias');
+                    refrescarKPI();
+                },
+                errorMessage: EIS.ERROR_CONEXION
+            });
         });
     });
 
@@ -325,13 +294,11 @@ $(function () {
         var cedula = $(this).val().trim();
         if (!cedula) return;
 
-        var previo = asesoriasRegistradas.filter(function (a) {
-            return a.cedula === cedula;
+        existeCedulaRegistrada(cedula, function (existe) {
+            if (existe) {
+                EIS.toast('Cliente ya registrado. Se actualizará su información de contacto.', 'indigo', 'person');
+            }
         });
-
-        if (previo.length > 0) {
-            EIS.toast('Cliente ya registrado. Se actualizará su información de contacto.', 'indigo', 'person');
-        }
     });
 
     // ================================================================
@@ -363,10 +330,6 @@ $(function () {
         }
     }
 
-    $(document).on('input', '#searchAsesoria', debounce(function () {
-        aplicarFiltro();
-    }, 300));
-
     // ================================================================
     // INIT: Al corregir un campo se ocultan los errores del servidor
     // ================================================================
@@ -377,11 +340,38 @@ $(function () {
     // ================================================================
     // INICIALIZACIÓN
     // ================================================================
-    if (window.EIS && EIS.datatable) {
-        EIS.datatable('#tabla-asesorias');
-        if (EIS.datatableWireSearch) EIS.datatableWireSearch('#tabla-asesorias', '#searchAsesoria');
+    if (window.EIS && EIS.datatableWireSearch) {
+        EIS.datatableWireSearch('#tabla-asesorias', '#searchAsesoria');
+    } else {
+        $('#searchAsesoria').on('input', debounce(function () { aplicarFiltro(); }, 300));
     }
-    cargarAsesorias();
+
+    EIS.datatableServer('#tabla-asesorias', {
+        url: API + 'dt',
+        columns: [
+            { data: null, orderable: false, searchable: false, render: function (d, type, a, meta) {
+                return meta.row + meta.settings._iDisplayStart + 1;
+            } },
+            { data: 'ciudadano', render: function (d) { return '<strong>' + escHtml(d || '') + '</strong>'; } },
+            { data: 'cedula', render: function (d) { return escHtml(d || ''); } },
+            { data: 'documento', render: function (d) { return escHtml(d || ''); } },
+            { data: 'estado', render: function (d, type, a) {
+                var permitido = a.permitido == 1;
+                var clase = permitido ? 'legal-permitido' : 'legal-denegado';
+                var icono = permitido ? 'check_circle' : 'cancel';
+                return '<span class="' + clase + '" style="white-space:nowrap;"><i class="material-icons left" style="font-size:0.85rem;margin:0;">' + icono + '</i>' + escHtml(d || '') + '</span>';
+            } },
+            { data: 'fecha', render: function (d) {
+                return '<span style="font-size:0.8rem;color:var(--text-muted);">' + escHtml(d || '') + '</span>';
+            } }
+        ],
+        drawCallback: function () {
+            var info = this.api().page.info();
+            $('#totalAsesoriasBadge').text(info.recordsDisplay);
+            $('#asesoriasEmpty').toggle(info.recordsTotal === 0 && info.recordsDisplay === 0);
+        }
+    });
+
     refrescarKPI();
     cargarClientes();
 });

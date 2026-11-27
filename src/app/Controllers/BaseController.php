@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Core\DataTable;
 use App\Core\Logger;
 use App\Core\Model;
 use App\Core\ValidationException;
@@ -327,6 +328,15 @@ abstract class BaseController
             Logger::error($e, 'Datos iniciales de vista (' . static::class . ')');
             return $porDefecto;
         }
+    }
+
+    /**
+     * Parsea los parámetros del protocolo server-side de DataTables desde
+     * el request crudo (draw, start, length, search, columns, order).
+     */
+    protected function tablaDatos(): DataTable
+    {
+        return DataTable::desdeRequest($this->getAll());
     }
 
     /**

@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
+use App\Core\DataTable;
 use App\Core\Model;
-use App\Core\Validator;
 use PDO;
 
 class Usuario extends Model
@@ -16,13 +16,6 @@ class Usuario extends Model
     private string $email = '';
     private string $estatus = '1';
     private ?int $fkRolUsuario = null;
-
-    private const MIN_USERNAME = 3;
-    private const MAX_USERNAME = 50;
-    private const MAX_NOMBRE   = 100;
-    private const MAX_APELLIDO = 100;
-    private const MAX_EMAIL    = 100;
-    private const MIN_PASSWORD = 8;
 
     public function getId(): int
     {
@@ -41,12 +34,7 @@ class Usuario extends Model
 
     public function setUserName(string $userName): void
     {
-        $userName = $this->sanitizeString($userName);
-        $this->validateNotEmpty($userName, 'nombre de usuario');
-        $this->validateMinLength($userName, 'nombre de usuario', self::MIN_USERNAME);
-        $this->validateLength($userName, 'nombre de usuario', self::MAX_USERNAME);
-        $this->validatePattern($userName, Validator::patron('texto_y_personas.nombre_usuario'), 'El nombre de usuario solo puede contener letras, números, puntos, guiones y guiones bajos');
-        $this->userName = $userName;
+        $this->userName = $this->sanitizeString($userName);
     }
 
     public function getPasswordHash(): string
@@ -66,10 +54,7 @@ class Usuario extends Model
 
     public function setNombre(string $nombre): void
     {
-        $nombre = $this->sanitizeString($nombre);
-        $this->validateLength($nombre, 'nombre', self::MAX_NOMBRE);
-        $this->validarLibre($nombre, 'nombre');
-        $this->nombre = $nombre;
+        $this->nombre = $this->sanitizeString($nombre);
     }
 
     public function getApellido(): string
@@ -79,10 +64,7 @@ class Usuario extends Model
 
     public function setApellido(string $apellido): void
     {
-        $apellido = $this->sanitizeString($apellido);
-        $this->validateLength($apellido, 'apellido', self::MAX_APELLIDO);
-        $this->validarLibre($apellido, 'apellido');
-        $this->apellido = $apellido;
+        $this->apellido = $this->sanitizeString($apellido);
     }
 
     public function getEmail(): string
@@ -92,12 +74,7 @@ class Usuario extends Model
 
     public function setEmail(string $email): void
     {
-        $email = $this->sanitizeString($email);
-        if ($email !== '' && !$this->validateEmail($email)) {
-            throw new \InvalidArgumentException('El formato del correo electrónico no es válido.');
-        }
-        $this->validateLength($email, 'email', self::MAX_EMAIL);
-        $this->email = $email;
+        $this->email = $this->sanitizeString($email);
     }
 
     public function getEstatus(): string
@@ -150,9 +127,6 @@ class Usuario extends Model
 
     private function hashPassword(string $password): string
     {
-        if (mb_strlen($password) < self::MIN_PASSWORD) {
-            throw new \InvalidArgumentException("La contraseña debe tener al menos " . self::MIN_PASSWORD . " caracteres.");
-        }
         if (strlen($password) > 72) {
             throw new \InvalidArgumentException("La contraseña no puede superar los 72 caracteres.");
         }
@@ -195,6 +169,48 @@ class Usuario extends Model
             ORDER BY u.nombre
         ");
         return $stmt->fetchAll();
+    }
+
+    /**
+     * Usuarios paginados para DataTables. El filtro por rol se resuelve
+     * en SQL para no depender de filtros de fila en el navegador.
+     */
+    public function listarDataTable(DataTable $tabla, int $rolId = 0): array
+    {
+        $where = 'u.activo = 1';
+        $params = [];
+        if ($rolId > 0) {
+            $where .= ' AND u.fk_rol_usuario = :dt_rol';
+            $params[':dt_rol'] = $rolId;
+        }
+        $estado = "CASE WHEN u.estatus IN ('1','activo') THEN '1' ELSE '0' END";
+
+        return $tabla->responder(
+            $this->getDb(),
+            'FROM usuarios u '
+                . 'LEFT JOIN rol_usuarios ru ON u.fk_rol_usuario = ru.id '
+                . 'LEFT JOIN roles r ON ru.fk_rol = r.id',
+            $where,
+            [
+                'u.nombre',
+                'u.email',
+                'r.nombre_rol AS rol_nombre',
+                $estado . ' AS activo',
+                'u.user_name AS username',
+                'u.id AS id',
+                'u.apellido AS apellido',
+                'u.fk_rol_usuario AS fk_rol_usuario',
+            ],
+            [
+                0 => 'u.nombre',
+                1 => 'u.email',
+                2 => 'r.nombre_rol',
+                3 => $estado,
+                4 => 'u.user_name',
+            ],
+            'u.nombre ASC',
+            $params
+        );
     }
 
     /**
@@ -277,9 +293,6 @@ class Usuario extends Model
     public function cambiarEstado(int $id, bool $activo): bool
     {
         $id = $this->sanitizeInt($id);
-        if ($id <= 0) {
-            throw new \InvalidArgumentException('El identificador del usuario no es válido.');
-        }
         $estatus = $activo ? '1' : '0';
         $stmt = $this->getDb()->prepare("UPDATE usuarios SET estatus = ? WHERE id = ?");
         $stmt->bindParam(1, $estatus, PDO::PARAM_STR);

@@ -30,6 +30,7 @@ class ProveedorGestionController extends BaseController
 
         try {
             match ($action) {
+                'dt'         => $this->setDataTable(),
                 'listar'     => $this->setListar(),
                 'detalle'    => $this->setDetalle(),
                 'crear'      => $this->setCrear(),
@@ -49,6 +50,12 @@ class ProveedorGestionController extends BaseController
             Logger::error($e, 'Proveedores (gestión)');
             $this->jsonError('Ocurrió un error interno. Intenta de nuevo.', null, 500);
         }
+    }
+
+    /** Proveedores paginados para DataTables (server-side). */
+    private function setDataTable(): void
+    {
+        $this->jsonSuccess($this->getModel()->listarDataTable($this->tablaDatos()));
     }
 
     private function setListar(): void

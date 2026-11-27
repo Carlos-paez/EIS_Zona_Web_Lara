@@ -20,6 +20,7 @@ class UsuarioController extends BaseController
 
         try {
             match ($action) {
+                'dt'           => $this->setDataTable(),
                 'listar'       => $this->setListar(),
                 'detalle'      => $this->setDetalle(),
                 'kpis'         => $this->setKpis(),
@@ -49,6 +50,15 @@ class UsuarioController extends BaseController
             Logger::error($e, 'Usuarios');
             $this->jsonFallo('Ocurrió un error interno. Intenta de nuevo.');
         }
+    }
+
+    /** Usuarios paginados para DataTables (server-side). */
+    private function setDataTable(): void
+    {
+        $rolId = $this->get('rol');
+        $rolId = is_scalar($rolId) ? (int)$rolId : 0;
+
+        $this->jsonDatos($this->getModel()->listarDataTable($this->tablaDatos(), $rolId));
     }
 
     private function setListar(): void

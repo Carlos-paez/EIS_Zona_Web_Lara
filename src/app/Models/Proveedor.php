@@ -3,8 +3,8 @@
 namespace App\Models;
 
 // Se importa la clase Model del núcleo de la aplicación
+use App\Core\DataTable;
 use App\Core\Model;
-use App\Core\Validator;
 use PDO;
 
 /**
@@ -30,8 +30,6 @@ class Proveedor extends Model
     private int $cantidad = 0;
     private float $precio = 0.0;
 
-    private const MAX_NUMERO = 50;
-
     public function getId(): int
     {
         return $this->id;
@@ -49,11 +47,7 @@ class Proveedor extends Model
 
     public function setNumero(string $numero): void
     {
-        $numero = $this->sanitizeString($numero);
-        $this->validateNotEmpty($numero, 'número de orden');
-        $this->validateLength($numero, 'número de orden', self::MAX_NUMERO);
-        $this->validatePattern($numero, Validator::patron('aplicacion.numero_orden'), 'El número de orden contiene caracteres no permitidos');
-        $this->numero = $numero;
+        $this->numero = $this->sanitizeString($numero);
     }
 
     public function getFecha(): string
@@ -63,7 +57,7 @@ class Proveedor extends Model
 
     public function setFecha(string $fecha): void
     {
-        $this->fecha = $this->validarFecha($fecha);
+        $this->fecha = trim($fecha);
     }
 
     public function getFkProveedor(): int
@@ -123,8 +117,6 @@ class Proveedor extends Model
 
     public function setCantidad(int $cantidad): void
     {
-        $this->validateGreaterOrEqual((float)$cantidad, 'cantidad', 1);
-        $this->validateMax((float)$cantidad, 'cantidad', 99999);
         $this->cantidad = $this->sanitizeInt($cantidad);
     }
 
@@ -135,8 +127,6 @@ class Proveedor extends Model
 
     public function setPrecio(float $precio): void
     {
-        $this->validatePositive($precio, 'precio');
-        $this->validateMax($precio, 'precio', 99999999.99);
         $this->precio = $this->sanitizeFloat($precio);
     }
 
@@ -194,6 +184,37 @@ class Proveedor extends Model
     }
 
     /**
+     * Órdenes paginadas para DataTables, con proveedor y estado resueltos
+     * en la misma consulta paginada.
+     */
+    public function listarDataTable(DataTable $tabla): array
+    {
+        return $tabla->responder(
+            $this->getDb(),
+            'FROM orden_abastecimiento oa '
+                . 'LEFT JOIN proveedores p ON oa.fk_proveedor = p.id '
+                . 'LEFT JOIN status_seguimiento ss ON oa.fk_status = ss.id',
+            'oa.activo = 1',
+            [
+                'oa.numero_de_orden',
+                'p.nombre AS proveedor_nombre',
+                'p.rif',
+                'oa.fecha',
+                "COALESCE(ss.status, 'Sin estado') AS estado",
+                'oa.id AS id',
+            ],
+            [
+                0 => 'oa.numero_de_orden',
+                1 => 'p.nombre',
+                2 => 'p.rif',
+                3 => 'oa.fecha',
+                4 => "LOWER(COALESCE(ss.status, 'Sin estado'))",
+            ],
+            'oa.fecha DESC, oa.id DESC'
+        );
+    }
+
+    /**
      * Obtiene una orden de abastecimiento específica por su ID.
      *
      * @param int $id ID de la orden.
@@ -234,15 +255,6 @@ class Proveedor extends Model
         $this->setFkProveedor($fk_proveedor);
         $this->setFkStatus($fk_status);
 
-        if ($this->getFecha() === '') {
-            throw new \InvalidArgumentException('La fecha es obligatoria.');
-        }
-        if (!$this->getFkProveedor()) {
-            throw new \InvalidArgumentException('El proveedor es obligatorio.');
-        }
-        if (!$this->getFkStatus()) {
-            throw new \InvalidArgumentException('El estado es obligatorio.');
-        }
         if (!$this->existeProveedor($this->getFkProveedor())) {
             throw new \InvalidArgumentException('El proveedor seleccionado no existe.');
         }
@@ -297,15 +309,6 @@ class Proveedor extends Model
         $this->setFkProveedor($fk_proveedor);
         $this->setFkStatus($fk_status);
 
-        if ($this->getFecha() === '') {
-            throw new \InvalidArgumentException('La fecha es obligatoria.');
-        }
-        if (!$this->getFkProveedor()) {
-            throw new \InvalidArgumentException('El proveedor es obligatorio.');
-        }
-        if (!$this->getFkStatus()) {
-            throw new \InvalidArgumentException('El estado es obligatorio.');
-        }
         if (!$this->existeProveedor($this->getFkProveedor())) {
             throw new \InvalidArgumentException('El proveedor seleccionado no existe.');
         }
@@ -515,12 +518,4 @@ class Proveedor extends Model
         return (int)$stmt->fetch()['total'] > 0;
     }
 
-    private function validarFecha(string $fecha): string
-    {
-        $fecha = trim($fecha);
-        if ($fecha !== '') {
-            $this->validateFecha($fecha, 'fecha');
-        }
-        return $fecha;
-    }
 }

@@ -211,6 +211,7 @@ final class Permisos
             'kpis' => null,
         ],
         'inventario' => [
+            'dt'                 => null,
             'listar'             => null,
             'kpis'               => null,
             'categorias'         => null,
@@ -230,6 +231,7 @@ final class Permisos
             'registrar'     => 'registrar',
         ],
         'clientes' => [
+            'dt'         => null,
             'listar'     => null,
             'detalle'    => null,
             'kpis'       => null,
@@ -238,6 +240,7 @@ final class Permisos
             'eliminar'   => 'eliminar',
         ],
         'proveedores' => [
+            'dt'             => null,
             'listar'         => null,
             'kpis'           => null,
             'detalle'        => null,
@@ -252,6 +255,7 @@ final class Permisos
             'eliminarLinea'  => 'linea',
         ],
         'proveedores-gestion' => [
+            'dt'         => null,
             'listar'     => null,
             'detalle'    => null,
             'kpis'       => null,
@@ -276,6 +280,7 @@ final class Permisos
             'cambiarEstadoPC'  => 'pc',
         ],
         'activos' => [
+            'dt'         => null,
             'listar'     => null,
             'detalle'    => null,
             'kpis'       => null,
@@ -286,6 +291,7 @@ final class Permisos
             'eliminar'   => 'eliminar',
         ],
         'asesorias' => [
+            'dt'      => null,
             'listar'  => null,
             'detalle' => null,
             'buscar'  => null,
@@ -294,6 +300,7 @@ final class Permisos
             'crear'   => 'crear',
         ],
         'usuarios' => [
+            'dt'         => null,
             'listar'     => null,
             'detalle'    => null,
             'kpis'       => null,
