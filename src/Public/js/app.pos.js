@@ -32,6 +32,7 @@ $(function () {
     var clientes = [];            // Clientes registrados para el selector del formulario
     var posCart = [];             // Carrito: [{id, nombre, precio, cantidad, stock}]
     var posTotal = 0;             // Total acumulado de la venta en números
+    var facturaActual = null;     // Última factura generada
 
     // ================================================================
     // FUNCIÓN: cargarProductos()
@@ -443,6 +444,142 @@ $(function () {
     });
 
     // ================================================================
+    // ================================================================
+    // FACTURA: renderizado, impresión y descarga PDF
+    // ================================================================
+    function formatoMoneda(n) {
+        return '$' + Number(n || 0).toFixed(2);
+    }
+
+    function renderFactura(factura) {
+        var cliente = factura.cliente || {};
+        var items = factura.items || [];
+        var filas = '';
+        items.forEach(function (it, idx) {
+            filas += '<tr>' +
+                '<td style="padding:0.45rem 0.5rem;border-bottom:1px solid #e5e7eb;">' + (idx + 1) + '</td>' +
+                '<td style="padding:0.45rem 0.5rem;border-bottom:1px solid #e5e7eb;">' + escHtml(it.producto || '') + '</td>' +
+                '<td style="padding:0.45rem 0.5rem;border-bottom:1px solid #e5e7eb;text-align:center;">' + Number(it.cantidad || 0) + '</td>' +
+                '<td style="padding:0.45rem 0.5rem;border-bottom:1px solid #e5e7eb;text-align:right;">' + formatoMoneda(it.precio) + '</td>' +
+                '<td style="padding:0.45rem 0.5rem;border-bottom:1px solid #e5e7eb;text-align:right;font-weight:600;">' + formatoMoneda(it.subtotal) + '</td>' +
+            '</tr>';
+        });
+
+        var html = '' +
+            '<div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;">' +
+                '<div>' +
+                    '<div style="font-size:1.25rem;font-weight:800;color:#283593;">EIS System</div>' +
+                    '<div style="color:#6b7280;font-size:0.85rem;">Factura / Recibo de Venta</div>' +
+                '</div>' +
+                '<div style="text-align:right;">' +
+                    '<div style="font-weight:700;">N°: ' + escHtml(factura.numero || '') + '</div>' +
+                    '<div style="color:#6b7280;font-size:0.85rem;">Fecha: ' + escHtml(factura.fecha || '') + '</div>' +
+                    '<div style="color:#6b7280;font-size:0.85rem;">Cajero: ' + escHtml(factura.cajero || '-') + '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:0.75rem 1rem;margin-bottom:1rem;">' +
+                '<div style="font-weight:700;margin-bottom:0.25rem;color:#374151;">Cliente</div>' +
+                '<div><strong>Nombre:</strong> ' + escHtml(cliente.nombre || '-') + '</div>' +
+                '<div><strong>Cédula:</strong> ' + escHtml(cliente.cedula || '-') + '</div>' +
+                '<div><strong>Teléfono:</strong> ' + escHtml(cliente.telefono || '-') + '</div>' +
+                '<div><strong>Dirección:</strong> ' + escHtml(cliente.direccion || '-') + '</div>' +
+            '</div>' +
+            '<table style="width:100%;border-collapse:collapse;margin-bottom:1rem;">' +
+                '<thead><tr style="background:#e8eaf6;color:#283593;">' +
+                    '<th style="padding:0.55rem 0.5rem;text-align:left;">#</th>' +
+                    '<th style="padding:0.55rem 0.5rem;text-align:left;">Producto</th>' +
+                    '<th style="padding:0.55rem 0.5rem;text-align:center;">Cant.</th>' +
+                    '<th style="padding:0.55rem 0.5rem;text-align:right;">Precio</th>' +
+                    '<th style="padding:0.55rem 0.5rem;text-align:right;">Subtotal</th>' +
+                '</tr></thead>' +
+                '<tbody>' + filas + '</tbody>' +
+            '</table>' +
+            '<div style="display:flex;justify-content:flex-end;">' +
+                '<div style="min-width:220px;border-top:2px solid #283593;padding-top:0.5rem;">' +
+                    '<div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:800;color:#1f2937;">' +
+                        '<span>Total</span><span>' + formatoMoneda(factura.total) + '</span>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div style="margin-top:1.25rem;text-align:center;color:#6b7280;font-size:0.8rem;">Gracias por su compra.</div>';
+
+        $('#facturaContenido').html(html);
+    }
+
+    function imprimirFactura(factura) {
+        if (!factura) return;
+        var contenido = document.getElementById('facturaContenido');
+        if (!contenido) return;
+        var win = window.open('', '_blank', 'width=900,height=700');
+        if (!win) { EIS.toast('Permite ventanas emergentes para imprimir la factura.', 'orange', 'warning'); return; }
+        win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Factura ' + escHtml(factura.numero || '') + '</title>' +
+            '<style>body{font-family:Arial,sans-serif;margin:24px;color:#1f2937;} table{width:100%;border-collapse:collapse;} th,td{font-size:13px;} @media print{body{margin:0;}}</style>' +
+            '</head><body>' + contenido.innerHTML + '</body></html>');
+        win.document.close();
+        win.focus();
+        setTimeout(function () { win.print(); }, 300);
+    }
+
+    function descargarFacturaPDF(factura) {
+        if (!factura) return;
+        var jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : null;
+        if (!jsPDFCtor) { EIS.toast('No se pudo cargar el generador de PDF.', 'red', 'error'); return; }
+        var doc = new jsPDFCtor({ unit: 'mm', format: 'a4' });
+        var y = 15;
+        var margen = 14;
+        var ancho = 182;
+
+        doc.setFontSize(18); doc.setTextColor(40, 53, 147);
+        doc.text('EIS System', margen, y);
+        doc.setFontSize(10); doc.setTextColor(100);
+        doc.text('Factura / Recibo de Venta', margen, y + 6);
+        doc.setTextColor(40);
+        doc.text('N°: ' + (factura.numero || ''), 196, y, { align: 'right' });
+        doc.text('Fecha: ' + (factura.fecha || ''), 196, y + 5, { align: 'right' });
+        doc.text('Cajero: ' + (factura.cajero || '-'), 196, y + 10, { align: 'right' });
+
+        y += 18;
+        doc.setDrawColor(229); doc.roundedRect(margen, y, ancho, 24, 2, 2);
+        doc.setFontSize(10); doc.setTextColor(30);
+        var c = factura.cliente || {};
+        doc.text('Cliente: ' + (c.nombre || '-'), margen + 3, y + 6);
+        doc.text('Cédula: ' + (c.cedula || '-'), margen + 3, y + 11);
+        doc.text('Teléfono: ' + (c.telefono || '-'), margen + 95, y + 11);
+        doc.text('Dirección: ' + (c.direccion || '-'), margen + 3, y + 16, { maxWidth: ancho - 6 });
+
+        y += 32;
+        doc.setFillColor(232, 234, 246); doc.rect(margen, y, ancho, 8, 'F');
+        doc.setTextColor(40, 53, 147); doc.setFontSize(9);
+        doc.text('#', margen + 2, y + 5.5);
+        doc.text('Producto', margen + 10, y + 5.5);
+        doc.text('Cant.', margen + 115, y + 5.5);
+        doc.text('Precio', margen + 140, y + 5.5);
+        doc.text('Subtotal', margen + 180, y + 5.5, { align: 'right' });
+        y += 10;
+        doc.setTextColor(40);
+
+        (factura.items || []).forEach(function (it, idx) {
+            if (y > 270) { doc.addPage(); y = 20; }
+            doc.text(String(idx + 1), margen + 2, y);
+            doc.text(String(it.producto || '').substring(0, 45), margen + 10, y);
+            doc.text(String(it.cantidad || 0), margen + 118, y);
+            doc.text(formatoMoneda(it.precio), margen + 150, y, { align: 'right' });
+            doc.text(formatoMoneda(it.subtotal), margen + 180, y, { align: 'right' });
+            y += 6;
+        });
+
+        y += 4;
+        doc.setDrawColor(40, 53, 147); doc.line(margen + 120, y, margen + 180, y);
+        y += 7;
+        doc.setFontSize(12); doc.setTextColor(30);
+        doc.text('Total:', margen + 140, y, { align: 'right' });
+        doc.text(formatoMoneda(factura.total), margen + 180, y, { align: 'right' });
+        doc.setFontSize(9); doc.setTextColor(120);
+        doc.text('Gracias por su compra.', 105, 285, { align: 'center' });
+
+        doc.save('factura-' + (factura.numero || factura.id || 'venta') + '.pdf');
+    }
+
     // EVENTO: Click en botón "Procesar Venta" (#procesarVenta)
     // Valida el carrito y los datos del cliente, y envía la venta.
     // ================================================================
@@ -478,9 +615,8 @@ $(function () {
 
         EIS.ajax.post(API + 'registrar', $form.serialize() + '&items=' + encodeURIComponent(JSON.stringify(items)), {
             form: $form,
-            successToast: '¡Venta registrada!',
-            successIcon: 'paid',
-            onSuccess: function () {
+            onSuccess: function (r) {
+                var factura = r && r.data ? r.data.factura : null;
                 posCart = [];
                 posTotal = 0;
                 actualizarPosUI();
@@ -489,6 +625,13 @@ $(function () {
                 $('#posCartModal').modal('close');
                 cargarProductos();
                 cargarClientes();
+                if (factura) {
+                    facturaActual = factura;
+                    renderFactura(factura);
+                    $('#modalFactura').modal('open');
+                } else {
+                    EIS.toast('Venta registrada exitosamente.', 'green', 'paid');
+                }
             },
             errorMessage: EIS.ERROR_CONEXION
         }).always(function () {
@@ -506,7 +649,15 @@ $(function () {
     // ================================================================
     // INICIALIZACIÓN
     // ================================================================
+        $(document).on('click', '#btnImprimirFactura', function () {
+        imprimirFactura(facturaActual);
+    });
+    $(document).on('click', '#btnDescargarFactura', function () {
+        descargarFacturaPDF(facturaActual);
+    });
+
     $('#posCartModal').modal();
+    $('#modalFactura').modal();
     cargarProductos();
     cargarClientes();
 });

@@ -5,11 +5,10 @@
 EIS System es una aplicacion web de gestion empresarial desarrollada en **PHP 8.x vanilla** con
 **Materialize CSS 1.0.0** y **jQuery 3.7.1**. Utiliza un patron **Front Controller** con enrutador
 OOP (clase `Router`), arquitectura **MVC** con namespaces PSR-4 (Composer), layout maestro y
-JavaScript modular (17 modulos). Todos los assets son locales (sin CDN) y cuenta con Service Worker
+JavaScript modular. Todos los assets son locales (sin CDN) y cuenta con Service Worker
 para funcionamiento offline (PWA).
 
-Los **13 modulos** estan conectados a la base de datos MySQL (`zona_web_lara`): cada uno dispone de
-modelo POO + controlador + vista + JS.
+Los modulos estan conectados a la base de datos MySQL (`zona_web_lara`), con controladores, modelos POO, vistas y JS por modulo. El POS incluye facturacion tras la venta (descarga PDF / impresion).
 
 ## Seguridad
 
@@ -29,7 +28,7 @@ modelo POO + controlador + vista + JS.
 - `Router` clase en `App\Core` gestiona enrutamiento, autenticacion, CSRF tokens, rutas AJAX y vistas
 - Despacho AJAX: la tabla `CONTROLLERS` mapea `pagina => controlador`; las peticiones
   `?pagina=X&action=Y` se derivan al metodo `handle()` del controlador correspondiente
-- 13 controladores: Auth, Usuario, Cliente, Inventario, Venta, Rol, Proveedor, ProveedorGestion,
+- 14 controladores: BaseController + Auth, Usuario, Cliente, Inventario, Venta, Rol, Proveedor, ProveedorGestion,
   Asesoria, Ciber, Activo, Dashboard, Reporte
 - Las vistas publicas (`login`) se cargan directas; las protegidas dentro del layout
 - En el render inicial, `Router::datosControlador()` llama a `index()` del controlador y expone
@@ -73,19 +72,24 @@ src/
 │   └── create_user.php          # Script CLI para crear usuarios
 ├── app/
 │   ├── core/
-│   │   ├── Database.php         # Conexion PDO Singleton (moderna)
-│   │   ├── Model.php            # Clase base abstracta con helpers de validacion
-│   │   ├── Validator.php        # Clase final con reglas estáticas de validacion por campo
-│   │   ├── Logger.php           # Registro de errores en src/logs/errores.md
+│   │   ├── Database.php         # Conexion PDO Singleton (env vars + fallback)
+│   │   ├── Model.php            # Clase base abstracta con helpers
 │   │   ├── router.php           # Enrutador OOP (Front Controller)
+│   │   ├── Validator.php        # Coercion/validacion estricta
+│   │   ├── ValidationException.php
+│   │   ├── Reglas.php / RegexRules.php
+│   │   ├── Permisos.php / LoginThrottle.php
+│   │   ├── DataTable.php        # Paginacion/busqueda/orden server-side
+│   │   ├── Logger.php           # Registro de errores en src/logs/errores.md
 │   │   ├── Exporter.php         # Exportacion CSV/Excel/PDF
-│   │   └── PdfBuilder.php       # Generador de PDF minimo
-│   ├── Controllers/             # 13 controladores (auth, json AJAX + render)
+│   │   └── PdfBuilder.php       # Generador de PDF en PHP puro
+│   ├── Controllers/             # 14 controladores (Base + 13 módulos)
+│   │   ├── BaseController.php           # Base comun
 │   │   ├── AuthController.php           # Login/logout
 │   │   ├── UsuarioController.php        # CRUD usuarios, estados y password
 │   │   ├── ClienteController.php        # CRUD clientes
 │   │   ├── InventarioController.php     # CRUD inventario
-│   │   ├── VentaController.php          # POS (productos, clientes, registrar venta)
+│   │   ├── VentaController.php          # POS (registrar venta, factura PDF/imprimir)
 │   │   ├── RolController.php            # CRUD roles/permisos
 │   │   ├── ProveedorController.php      # Ordenes de abastecimiento
 │   │   ├── ProveedorGestionController.php # Gestion de proveedores
@@ -104,12 +108,12 @@ src/
 │   │   └── crud_asesorias.php   # legacy procedural
 │   ├── template/
 │   │   └── layout.php           # Layout maestro (sidebar 12 modulos)
-│   └── Views/                   # 14 vistas (presentacion pura, sin acceso a BD)
-│       ├── login.php, menu.php
+│   └── Views/                   # 16 vistas (presentacion pura, sin acceso a BD)
+│       ├── login.php, menu.php, acceso_denegado.php
 │       ├── dashboard.php, inventario.php, ventas.php
 │       ├── clientes.php, proveedores.php, proveedores-gestion.php
 │       ├── ciberControl.php, reportes.php, activos.php
-│       ├── asesorias.php, usuarios.php, roles.php
+│       ├── asesorias.php, usuarios.php, roles.php, manual_usuario.php
 ├── Database/
 │   ├── estructura.sql           # Esquema BD (21 tablas)
 │   ├── seed_data.sql            # Datos de prueba
@@ -118,7 +122,7 @@ src/
 │   └── usuario dev.txt          # Credenciales dev
 └── Public/
     ├── css/                     # styles, login, materialize, material-icons (locales)
-    ├── js/                      # jquery + materialize + 17 modulos app.*.js
+    ├── js/                      # jquery + materialize + DataTables + jsPDF/html2canvas + 18 modulos app.*.js
     └── fonts/                   # MaterialIcons-Regular.ttf (local)
 ```
 
@@ -190,7 +194,7 @@ y el motor de tables `jquery.dataTables.min.js` + `dataTables.materialize.js` (e
 
 ### Service Worker (sw.js)
 - Cachea assets estaticos en la instalacion
-- Estrategia Stale-While-Revalidate con `CACHE_NAME = 'eis-cache-v5'`
+- Estrategia Stale-While-Revalidate con `CACHE_NAME = 'eis-cache-v23'` (subir version al cambiar assets cacheados)
 - Network First con fallback a `offline.php` para navegacion
 - **Mecanismo de invalidacion (v4.3)**: cuando se corrige un JS servido por el SW hay que subir
   `CACHE_NAME` (p. ej. v4→v5, y a futuro v6/v7...) para que el navegador reemplace el SW y deje de
@@ -257,5 +261,5 @@ y el motor de tables `jquery.dataTables.min.js` + `dataTables.materialize.js` (e
 
 ---
 
-**Version**: 4.3
-**Septiembre 2026**
+**Version**: 4.6 (documentacion actualizada)
+**Noviembre 2026**

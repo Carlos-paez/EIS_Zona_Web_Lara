@@ -111,4 +111,68 @@ class Venta extends Model
             throw $e;
         }
     }
+    /**
+     * Obtiene los datos completos de una venta para generar factura/recibo.
+     */
+    public function obtenerFactura(int $ordenId): ?array
+    {
+        $ordenId = $this->sanitizeInt($ordenId);
+        if ($ordenId <= 0) {
+            return null;
+        }
+
+        $sql = "SELECT ov.id, ov.numero_de_orden, ov.fecha,
+                       c.nombre, c.apellido, c.cedula, c.direccion, c.telefono,
+                       u.user_name AS cajero
+                FROM orden_de_venta ov
+                INNER JOIN clientes c ON c.id = ov.fk_cliente
+                LEFT JOIN usuarios u ON u.id = ov.fk_usuario
+                WHERE ov.id = ? AND ov.activo = 1
+                LIMIT 1";
+        $stmt = $this->getDb()->prepare($sql);
+        $stmt->bindParam(1, $ordenId, PDO::PARAM_INT);
+        $stmt->execute();
+        $venta = $stmt->fetch();
+
+        if (!$venta) {
+            return null;
+        }
+
+        $sqlLineas = "SELECT p.nombre AS producto, lv.cantidad, lv.precio,
+                             (lv.cantidad * lv.precio) AS subtotal
+                      FROM lineas_venta lv
+                      INNER JOIN productos p ON p.id = lv.fk_producto
+                      WHERE lv.fk_orden = ?
+                      ORDER BY lv.id ASC";
+        $stmtLineas = $this->getDb()->prepare($sqlLineas);
+        $stmtLineas->bindParam(1, $ordenId, PDO::PARAM_INT);
+        $stmtLineas->execute();
+        $lineas = $stmtLineas->fetchAll();
+
+        $total = 0.0;
+        foreach ($lineas as &$linea) {
+            $linea['cantidad'] = (int)$linea['cantidad'];
+            $linea['precio'] = (float)$linea['precio'];
+            $linea['subtotal'] = (float)$linea['subtotal'];
+            $total += $linea['subtotal'];
+        }
+        unset($linea);
+
+        $clienteNombre = trim(($venta['nombre'] ?? '') . ' ' . ($venta['apellido'] ?? ''));
+
+        return [
+            'id' => (int)$venta['id'],
+            'numero' => $venta['numero_de_orden'],
+            'fecha' => $venta['fecha'],
+            'cliente' => [
+                'nombre' => $clienteNombre,
+                'cedula' => $venta['cedula'] ?? '',
+                'direccion' => $venta['direccion'] ?? '',
+                'telefono' => $venta['telefono'] ?? '',
+            ],
+            'cajero' => $venta['cajero'] ?? '',
+            'items' => $lineas,
+            'total' => $total,
+        ];
+    }
 }

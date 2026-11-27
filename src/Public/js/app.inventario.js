@@ -217,8 +217,9 @@ $(function () {
         var id = $(this).data('id');
         var nombre = $(this).data('nombre');
         $('#categoria-id').val(id);
-        $('#categoria-nombre').val(nombre);
+        $('#categoria-nombre').val(nombre).focus();
         M.updateTextFields();
+        $('#modal-categorias .modal-content').animate({ scrollTop: 0 }, 200);
     });
 
     // ================================================================

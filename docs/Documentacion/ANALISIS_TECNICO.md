@@ -5,7 +5,7 @@
 **Frontend:** Materialize CSS 1.0.0 + jQuery 3.7.1 + JS modular  
 **Namespace:** `App\Core`, `App\Models`, `App\Controllers` (PSR-4)  
 **Seguridad:** CSRF tokens, XSS sanitización, session hardening, validación backend, prepared statements  
-**Estado:** v4.3 — Todos los módulos funcionales con BD (MVC + AJAX)
+**Estado:** Nov 2026 — Módulos funcionales con BD (MVC + AJAX). POS con factura PDF/imprimir; SW `eis-cache-v23`.
 
 ---
 
@@ -51,19 +51,24 @@ eis_zona_web_lara/
 │   │   └── reportes_ejemplo.sql         # Consultas de ejemplo
 │   ├── app/
 │   │   ├── core/
-│   │   │   ├── Database.php             # Conexión PDO Singleton (moderna)
-│   │   │   ├── Model.php                # Clase base abstracta con helpers de validación
-│   │   │   ├── Validator.php            # Clase final con reglas de validación por campo
-│   │   │   ├── Logger.php               # Registro de errores en src/logs/errores.md
+│   │   │   ├── Database.php             # Conexión PDO Singleton (env vars + fallback)
+│   │   │   ├── Model.php                # Clase base abstracta con helpers
 │   │   │   ├── router.php               # Enrutador OOP (Front Controller)
+│   │   │   ├── Validator.php            # Validación/coerción estricta
+│   │   │   ├── ValidationException.php  # Errores de validación por campo
+│   │   │   ├── Reglas.php / RegexRules.php
+│   │   │   ├── Permisos.php / LoginThrottle.php
+│   │   │   ├── DataTable.php            # Server-side DataTables
+│   │   │   ├── Logger.php               # Registro de errores en src/logs/errores.md
 │   │   │   ├── Exporter.php             # Exportación CSV/Excel/PDF
-│   │   │   └── PdfBuilder.php           # Generador de PDF mínimo
-│   │   ├── Controllers/                 # 13 controladores
+│   │   │   └── PdfBuilder.php           # Generador de PDF en PHP puro
+│   │   ├── Controllers/                 # 14 controladores (Base + 13 módulos)
+│   │   │   ├── BaseController.php           # Base común
 │   │   │   ├── AuthController.php           # Login/logout
 │   │   │   ├── UsuarioController.php        # CRUD usuarios, estados, password
 │   │   │   ├── ClienteController.php        # CRUD clientes
 │   │   │   ├── InventarioController.php     # CRUD inventario
-│   │   │   ├── VentaController.php          # POS
+│   │   │   ├── VentaController.php          # POS + factura
 │   │   │   ├── RolController.php            # Roles/permisos
 │   │   │   ├── ProveedorController.php      # Ordenes de abastecimiento
 │   │   │   ├── ProveedorGestionController.php # Gestión de proveedores
@@ -75,10 +80,10 @@ eis_zona_web_lara/
 │   │   ├── Models/                     # 12 POO + 3 legacy
 │   │   ├── template/
 │   │   │   └── layout.php               # Layout maestro (12 módulos)
-│   │   └── Views/                       # 15 vistas
+│   │   └── Views/                       # 16 vistas (incluye acceso_denegado, manual_usuario)
 │   └── Public/
 │       ├── css/                        # styles, login, materialize, material-icons (locales)
-│       ├── js/                         # jquery + materialize + 17 módulos app.*.js
+│       ├── js/                         # jquery + materialize + DataTables + jsPDF/html2canvas + 18 módulos app.*.js
 │       └── fonts/                      # MaterialIcons-Regular.ttf (local)
 ├── docs/                               # Documentación detallada
 └── vendor/                             # Composer dependencies
@@ -90,7 +95,7 @@ eis_zona_web_lara/
 |------|-----------|-----------------|
 | **Model** | `src/app/Models/*.php` | Lógica de negocio, acceso a datos con PDO prepared statements, validación con helpers reutilizables |
 | **View** | `src/app/Views/*.php` | Presentación HTML, datos del modelo |
-| **Controller** | `src/app/Controllers/*.php` (13) | Orquestación: recibe request AJAX, valida, llama a modelos, retorna JSON |
+| **Controller** | `src/app/Controllers/*.php` (14, Base + 13 módulos) | Orquestación: recibe request AJAX, valida, llama a modelos, retorna JSON |
 | **Core** | `src/app/core/` (Database, Model, **Validator**, **Logger**, Router, Exporter, PdfBuilder) | Conexión Singleton, clase base + reglas de validación, registro de errores, enrutamiento con CSRF, exportación |
 | **Config** | `src/Config/database.php` | Conexión PDO legacy |
 
@@ -210,6 +215,7 @@ php src/cli/create_user.php --username=admin --password=1234 --nombre="Administr
   - `orden_de_venta` + `lineas_venta` (precio tomado de BD)
   - descuento de stock
 - CSRF obligatorio en `registrar`
+- Tras venta exitosa: `obtenerFactura()` genera datos de factura y el frontend muestra modal con **Descargar PDF** (jsPDF) e **Imprimir**
 
 ---
 
@@ -369,5 +375,5 @@ de descarga. `PdfBuilder` genera un PDF mínimo y válido (texto + tabla).
 ---
 
 *Documento de análisis técnico — EIS System (Zona Web Lara)*  
-*Última actualización: Septiembre 2026 (v4.3) — todos los módulos funcionales con BD (MVC + AJAX + exportación; 70/70 pruebas CRUD)*  
-*Arquitectura: MVC + POO + PDO estricto | Base de datos: MySQL 8+ / InnoDB / utf8mb4 | 13 controladores, 21 tablas*
+*Última actualización: Noviembre 2026 — módulos funcionales con BD (MVC + AJAX + exportación). POS con factura PDF/imprimir. SW `eis-cache-v23`.*  
+*Arquitectura: MVC + POO + PDO estricto | Base de datos: MySQL 8+ / InnoDB / utf8mb4 | 14 controladores, 21 tablas*

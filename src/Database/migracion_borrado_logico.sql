@@ -43,6 +43,9 @@ ALTER TABLE activos
 ALTER TABLE orden_abastecimiento
     ADD COLUMN activo TINYINT(1) NOT NULL DEFAULT 1 AFTER fk_status;
 
+ALTER TABLE orden_de_venta
+    ADD COLUMN activo TINYINT(1) NOT NULL DEFAULT 1 AFTER fk_cliente;
+
 -- NOTA: las tablas detalle (lineas_abastecimiento, permisos_rol) se
 -- siguen borrando físicamente a propósito: son filas de detalle/mapeo,
 -- no entidades de dominio.

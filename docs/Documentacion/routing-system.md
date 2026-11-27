@@ -19,7 +19,7 @@ src/
 │   │   ├── Validator.php        ← Clase final con reglas de validacion estaticas
 │   │   ├── PdfBuilder.php       ← Generacion de PDF para reportes
 │   │   └── router.php           ← Enrutador OOP (clase Router, mapa CONTROLLERS, dispatchAction, CSRF)
-│   ├── Controllers/             ← 13 controladores con namespace
+│   ├── Controllers/             ← 14 controladores (Base + 13 modulos) con namespace
 │   │   ├── AuthController.php   ← Login/logout con sesiones + CSRF + session_regenerate_id
 │   │   ├── ClienteController.php← Controlador AJAX clientes
 │   │   ├── InventarioController.php ← Controlador AJAX inventario
@@ -569,7 +569,7 @@ Usuario: GET /src/?pagina=ventas
 |---------|---------------------------|--------------|
 | **Enrutador** | `Router` clase con namespace, OOP | Framework (Laravel, Symfony) con routing DSL |
 | **Punto de entrada** | `autoload.php` + `new Router()` + `->handle()` | Igual, pero con contenedor DI |
-| **Controladores** | 13 controladores con namespace, metodo `handle()` | Controladores con acciones por metodo |
+| **Controladores** | 14 controladores (Base + 13 modulos) con namespace, metodo `handle()` | Controladores con acciones por metodo |
 | **Layout** | `template/layout.php` | `Views/layouts/main.php` |
 | **Vistas** | `Views/dashboard.php` (plano) | `Views/dashboard/index.php` (subdirectorios) |
 | **Autoloader** | Composer PSR-4 | Igual |
@@ -614,7 +614,7 @@ Usuario: GET /src/?pagina=ventas
 | CSRF token se genera y valida en todas las peticiones | PASS |
 | Autoloader de Composer (PSR-4) funciona | PASS |
 
-**Verificación extremo a extremo (v4.2, suite `test_crud.ps1`):** 70/70 PASS sobre los 13 controladores y todos los módulos (35 endpoints AJAX GET, CRUD de clientes/inventario/proveedores/activos/roles/usuarios/asesorías/ventas/cyber, 5 reportes + exportaciones CSV/Excel/PDF y eliminación de roles con permisos).
+**Verificación extremo a extremo (v4.2, suite `test_crud.ps1`):** 70/70 PASS sobre los 13 controladores de modulo y todos los módulos (35 endpoints AJAX GET, CRUD de clientes/inventario/proveedores/activos/roles/usuarios/asesorías/ventas/cyber, 5 reportes + exportaciones CSV/Excel/PDF y eliminación de roles con permisos).
 
 ---
 

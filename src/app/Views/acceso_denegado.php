@@ -4,7 +4,7 @@
 ?>
 <div class="row" style="padding-top:3rem;">
     <div class="col s12 m8 offset-m2 l6 offset-l3 center-align">
-        <i class="material-icons" style="font-size:6rem;color:#e53935;">block</i>
+        <i class="material-icons" style="font-size:6rem;color:var(--danger);">block</i>
         <h3 class="red-text text-darken-2">Acceso denegado</h3>
         <p class="grey-text text-darken-1" style="font-size:1.1rem;">
             No tienes permisos para acceder a este módulo.<br>

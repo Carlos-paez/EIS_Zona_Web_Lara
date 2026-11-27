@@ -195,20 +195,53 @@ class Asesoria extends Model
     }
 
     /**
-     * Obtiene el ID del tipo de asesoría comparando el nombre (case-insensitive).
+     * Obtiene el ID del tipo de asesoria comparando el nombre (case-insensitive).
+     * Si no existe, lo crea con el estado permitido/denegado correspondiente.
      *
-     * @param string $documento Nombre del tipo de documento/asesoría.
-     * @return int|null         ID del tipo si existe, null si no se encuentra.
+     * @param string $documento Nombre del tipo de documento/asesoria.
+     * @return int              ID del tipo de asesoria.
      */
-    private function obtenerTipoAsesoria(string $documento): ?int
+    private function obtenerTipoAsesoria(string $documento): int
     {
-        // Busca el tipo de asesoría usando LOWER para comparación sin distinción de mayúsculas
-        $stmt = $this->getDb()->prepare("SELECT id FROM tipo_asesoria WHERE LOWER(tipo) = LOWER(?)");
+        $stmt = $this->getDb()->prepare("SELECT id FROM tipo_asesoria WHERE LOWER(tipo) = LOWER(?) LIMIT 1");
         $stmt->bindParam(1, $documento, PDO::PARAM_STR);
         $stmt->execute();
         $tipo = $stmt->fetch();
-        // Si lo encuentra retorna el ID como entero, si no retorna null
-        return $tipo ? (int)$tipo['id'] : null;
+        if ($tipo) {
+            return (int)$tipo['id'];
+        }
+
+        $permitido = $this->documentoEsPermitido($documento) ? 1 : 0;
+        $insert = $this->getDb()->prepare("INSERT INTO tipo_asesoria (tipo, permitido) VALUES (?, ?)");
+        $insert->bindParam(1, $documento, PDO::PARAM_STR);
+        $insert->bindParam(2, $permitido, PDO::PARAM_INT);
+        $insert->execute();
+
+        return (int)$this->getDb()->lastInsertId();
+    }
+
+    /**
+     * Determina si un tipo de documento esta permitido para asesoria.
+     */
+    private function documentoEsPermitido(string $documento): bool
+    {
+        $normalizado = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $documento) ?? $documento));
+        $normalizado = strtr($normalizado, [
+            'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u',
+            'ñ' => 'n',
+        ]);
+
+        $permitidos = [
+            'consulta laboral',
+            'consulta civil',
+            'consulta familiar',
+            'orientacion legal general',
+            'revision de contrato',
+            'elaboracion de documento simple',
+            'asesoria prevencional',
+        ];
+
+        return in_array($normalizado, $permitidos, true);
     }
 
     /**

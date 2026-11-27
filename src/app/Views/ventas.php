@@ -193,3 +193,29 @@
         </div>
     </div>
 </div>
+
+<!-- ================================================================
+     MODAL: FACTURA / RECIBO DE VENTA
+     Se muestra tras registrar una venta exitosamente. Permite
+     descargar la factura en PDF o imprimirla directamente.
+     ================================================================ -->
+<div id="modalFactura" class="modal modal-fixed-footer" style="max-width:760px;border-radius:12px;">
+    <div class="modal-content" style="padding:1.5rem;">
+        <h4 style="font-weight:700;margin:0 0 1rem;display:flex;align-items:center;gap:0.5rem;">
+            <i class="material-icons indigo-text">receipt_long</i>
+            Factura de Venta
+        </h4>
+        <div id="facturaContenido" style="background:#fff;color:#1f2937;border:1px solid #e5e7eb;border-radius:10px;padding:1.5rem;font-size:0.92rem;line-height:1.5;">
+            <!-- Contenido generado por JS -->
+        </div>
+    </div>
+    <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:0.5rem;align-items:center;padding:0.75rem 1.5rem;">
+        <a href="#!" class="modal-close btn-flat waves-effect" style="border-radius:20px;">Cerrar</a>
+        <button type="button" class="btn waves-effect waves-light blue darken-1" id="btnImprimirFactura" style="border-radius:20px;">
+            <i class="material-icons left">print</i>Imprimir
+        </button>
+        <button type="button" class="btn waves-effect waves-light indigo darken-1" id="btnDescargarFactura" style="border-radius:20px;">
+            <i class="material-icons left">picture_as_pdf</i>Descargar PDF
+        </button>
+    </div>
+</div>

@@ -287,6 +287,8 @@
 
     <!-- Módulo POS (Punto de Venta) -->
     <?php if ($pagina === 'ventas'): ?>
+        <script src="Public/js/html2canvas.min.js"></script>
+        <script src="Public/js/jspdf.umd.min.js"></script>
         <script src="Public/js/app.pos.js"></script>
     <?php endif; ?>
 

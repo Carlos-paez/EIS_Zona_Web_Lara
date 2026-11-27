@@ -437,16 +437,20 @@ EIS.datatableRefresh = function (selector) {
     }
     var dt = $table.DataTable();
 
-    // Elimino las filas de "sin datos" (colspan) del DOM para que
-    // DataTables maneje el estado vacío con su propios mensajes.
+    // Quito filas de "sin datos" (colspan) y desengancho las filas reales
+    // antes de limpiar DataTables para no perder nodos ni duplicarlos.
     $table.find('tbody tr').each(function () {
         if ($(this).find('td[colspan]').length) {
             $(this).remove();
         }
     });
+    var $rows = $table.find('tbody tr').detach();
 
     dt.clear();
-    dt.rows.add($table.find('tbody tr')).draw();
+    if ($rows.length) {
+        dt.rows.add($rows);
+    }
+    dt.draw();
 
     // Re-inicializo tooltips Materialize de los nuevos botones.
     if (window.M && M.Tooltip) {
@@ -643,7 +647,7 @@ EIS.datatableReload = function (selector, resetPaging) {
                 '        <div class="box box-4"><div class="side-left"></div><div class="side-right"></div><div class="side-top"></div></div>',
                 '      </div>',
                 '    </div>',
-                '    <div id="' + textId + '" class="eis-loader-text">Procesando...</div>',
+                '    <div id="' + textId + '" class="eis-loader-text">Procesando solicitud...</div>',
                 '  </div>',
                 '</div>'
             ].join('');
@@ -701,7 +705,7 @@ EIS.datatableReload = function (selector, resetPaging) {
             return;
         }
         // Mostramos inmediatamente el spinner
-        EIS.showLoader('Enviando datos...');
+        EIS.showLoader('Procesando solicitud...');
     });
 
 })(window.jQuery);

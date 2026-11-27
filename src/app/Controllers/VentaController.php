@@ -25,6 +25,7 @@ class VentaController extends BaseController
                 'clientes'      => $this->setClientes(),
                 'buscarCliente' => $this->setBuscarCliente(),
                 'registrar'     => $this->setRegistrar(),
+                'factura'       => $this->setFactura(),
                 default         => $this->jsonError('La acción solicitada no es válida.', null, 400),
             };
         } catch (ValidationException $e) {
@@ -91,10 +92,26 @@ class VentaController extends BaseController
 
         $orden_id = $this->getModel()->registrarVenta($items, $ciudadano, $cedula, $direccion, $telefono, $usuarioId);
         if ($orden_id) {
-            $this->jsonSuccess(['orden_id' => $orden_id], 'Venta registrada exitosamente');
+            $factura = $this->getModel()->obtenerFactura((int)$orden_id);
+            $this->jsonSuccess(['orden_id' => $orden_id, 'factura' => $factura], 'Venta registrada exitosamente');
         } else {
             $this->jsonError('No se pudo registrar la venta. Intenta de nuevo.', null, 400);
         }
+    }
+
+    private function setFactura(): void
+    {
+        $id = $this->getInt('id', 0);
+        if ($id <= 0) {
+            $this->jsonError('La venta solicitada no es válida.', null, 400);
+            return;
+        }
+        $factura = $this->getModel()->obtenerFactura($id);
+        if (!$factura) {
+            $this->jsonError('No se encontró la factura solicitada.', null, 404);
+            return;
+        }
+        $this->jsonSuccess($factura);
     }
 
     // json heredado desde BaseController

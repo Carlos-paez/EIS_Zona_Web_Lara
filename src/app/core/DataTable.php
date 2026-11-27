@@ -176,17 +176,19 @@ final class DataTable
         $vinculos = [];
 
         $partes = [];
+        $indiceBuscar = 0;
         foreach ($buscables as $expresion) {
             if (is_string($expresion) && $expresion !== '') {
-                $partes[] = '(' . $expresion . ' LIKE :dt_buscar)';
+                $nombreBuscar = ':dt_buscar_' . $indiceBuscar++;
+                $partes[] = '(' . $expresion . ' LIKE ' . $nombreBuscar . ')';
             }
         }
         if ($partes !== [] && $this->busqueda !== '') {
             $condiciones[] = '(' . implode(' OR ', $partes) . ')';
-            $vinculos[':dt_buscar'] = [
-                '%' . $this->escaparLike($this->busqueda) . '%',
-                PDO::PARAM_STR,
-            ];
+            $valorBuscar = '%' . $this->escaparLike($this->busqueda) . '%';
+            for ($i = 0; $i < $indiceBuscar; $i++) {
+                $vinculos[':dt_buscar_' . $i] = [$valorBuscar, PDO::PARAM_STR];
+            }
         }
 
         foreach ($this->columnas as $indice => $columna) {

@@ -805,7 +805,7 @@ Todos los recursos que antes se cargaban desde CDN ahora son locales:
 ### Service Worker (`sw.js`)
 
 ```javascript
-var CACHE_NAME = 'eis-cache-v5';
+var CACHE_NAME = 'eis-cache-v23';
 var STATIC_ASSETS = [
   'Public/css/material-icons.css', 'Public/css/materialize.min.css',
   'Public/css/styles.css', 'Public/css/dataTables.materialize.css',
@@ -824,7 +824,7 @@ var STATIC_ASSETS = [
 - **Cache First** para assets estaticos (CSS, JS, fuentes)
 - **Network First** con fallback a `offline.php` para navegacion PHP
 
-**Versionado de cache (`eis-cache-v5`)**: se usa **Stale-While-Revalidate**. Para reemplazar la clave `CACHE_NAME` (por ejemplo v4→v5, y a futuro v6/v7...) cada vez que se corrige un JS servido por el Service Worker, evitando que el navegador siga sirviendo el script viejo desde la cache. Esto se aplicó tras corregir `app.selects.js`.
+**Versionado de cache (`eis-cache-v23`)**: se usa **Stale-While-Revalidate**. Al corregir JS/CSS servido por el Service Worker, se incrementa `CACHE_NAME` para forzar la actualizacion de cache en los clientes.
 
 ### Manifest (`src/manifest.json`)
 
@@ -998,7 +998,7 @@ El proyecto cuenta con **todos los modulos conectados a la BD** y arquitectura O
 - **Database Singleton**: Clase `Database` con patron Singleton para PDO
 - **Modelo base**: Clase abstracta `Model` con helpers de validacion (non-empty, min-length, FK existence, duplicates, patterns)
 - **Validador central**: Clase final `Validator` con reglas estáticas reutilizables en todos los modelos y `AuthController`
-- **13 controladores** con namespace: Auth, Usuario, Cliente, Inventario, Venta, Rol, Proveedor, ProveedorGestion, Asesoria, Ciber, Dashboard, Reporte, Activo
+- **14 controladores** (Base + 13 módulos) con namespace: Base, Auth, Usuario, Cliente, Inventario, Venta, Rol, Proveedor, ProveedorGestion, Asesoria, Ciber, Dashboard, Reporte, Activo
 - **12 modelos POO**: Cliente, Inventario, Usuario, Proveedor, ProveedorGestion, Rol, Asesoria, Activo, Venta, Reporte, Dashboard, CiberControl (+ 3 legacy: CiberModel, crud_users, crud_asesorias)
 - **Navegacion funcional** con sidebar responsivo (12 modulos)
 - **Login con BD**: Autenticacion via AuthController + password_verify + session_regenerate_id
@@ -1019,6 +1019,7 @@ El proyecto cuenta con **todos los modulos conectados a la BD** y arquitectura O
 ---
 
 **Documentacion generada**: Julio 2026 (actualizada Sept 2026, v4.3)
-**Version**: 4.3
+**Version**: 4.6 (documentacion actualizada)
+**Noviembre 2026**
 **Autor**: Carlos Paez Guerra
 

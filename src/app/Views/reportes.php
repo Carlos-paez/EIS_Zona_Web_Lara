@@ -14,35 +14,35 @@ $fmt = fn($v) => '$' . number_format((float)$v, 2);
 <!-- ===== TARJETAS DE MÉTRICAS MENSUALES (KPIs) ===== -->
 <div class="row" style="margin-bottom:1.5rem;">
     <div class="col s12 m6 l3">
-        <div class="metric-card">
-            <div class="metric-icon"><i class="material-icons" style="font-size:2.5rem;">payments</i></div>
+        <div class="metric-card" style="margin:0;">
+            <div class="metric-icon"><i class="material-icons">payments</i></div>
             <div class="metric-label">Ventas del Mes</div>
             <div class="metric-value"><?php echo $fmt($kpis['ventas_mes']); ?></div>
-            <div style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;"><i class="material-icons left" style="font-size:1rem;margin:0;">trending_up</i> <?php echo $nombreMes; ?></div>
+            <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;"><i class="material-icons left" style="font-size:1rem;margin:0;">trending_up</i> <?php echo $nombreMes; ?></div>
         </div>
     </div>
     <div class="col s12 m6 l3">
-        <div class="metric-card success">
-            <div class="metric-icon"><i class="material-icons" style="font-size:2.5rem;">inventory_2</i></div>
+        <div class="metric-card success" style="margin:0;">
+            <div class="metric-icon"><i class="material-icons">inventory_2</i></div>
             <div class="metric-label">Productos Activos</div>
             <div class="metric-value" style="color:var(--success);"><?php echo (int)$kpis['productos_activos']; ?></div>
-            <div style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;">En catálogo activo</div>
+            <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;">En catálogo activo</div>
         </div>
     </div>
     <div class="col s12 m6 l3">
-        <div class="metric-card warning">
-            <div class="metric-icon"><i class="material-icons" style="font-size:2.5rem;">desktop_windows</i></div>
+        <div class="metric-card warning" style="margin:0;">
+            <div class="metric-icon"><i class="material-icons" >desktop_windows</i></div>
             <div class="metric-label">Sesiones Cyber</div>
             <div class="metric-value" style="color:var(--warning);"><?php echo (int)$kpis['sesiones_cyber']; ?></div>
-            <div style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;"><?php echo (int)$kpis['sesiones_activas']; ?> activas</div>
+            <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;"><?php echo (int)$kpis['sesiones_activas']; ?> activas</div>
         </div>
     </div>
     <div class="col s12 m6 l3">
-        <div class="metric-card info">
-            <div class="metric-icon"><i class="material-icons" style="font-size:2.5rem;">assignment</i></div>
+        <div class="metric-card info" style="margin:0;">
+            <div class="metric-icon"><i class="material-icons" >assignment</i></div>
             <div class="metric-label">Solicitudes</div>
             <div class="metric-value" style="color:var(--info);"><?php echo (int)$kpis['solicitudes']; ?></div>
-            <div style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;">Abastecimiento procesadas</div>
+            <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;">Abastecimiento procesadas</div>
         </div>
     </div>
 </div>

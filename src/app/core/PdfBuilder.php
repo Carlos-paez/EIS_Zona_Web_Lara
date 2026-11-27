@@ -99,7 +99,7 @@ class PdfBuilder
         $alto = $size * self::UNITS * 1.5;
         $this->asegurarEspacio($alto);
 
-        $x = $this->xParaTexto($texto, $size, $alineacion);
+        $x = $this->xParaTexto($texto, $size, $alineacion, $bold);
         $y = $this->cursorY + $size * self::UNITS * 0.9;
         $this->c($this->textoCmd($texto, $x, $y, $size, $bold, $color));
         $this->cursorY += $alto;
@@ -143,11 +143,11 @@ class PdfBuilder
                 $this->c($this->cajaCmd($x, $top, $anchoFila, 1.1, self::PRIMARY));
 
                 $label = $this->etiquetaResumen((string)$clave);
-                $label = $this->recortar($label, $anchoFila - 5, 7.5);
+                $label = $this->recortar($label, $anchoFila - 5, 7.5, true);
                 $this->c($this->textoCmd($label, $x + 2.6, $top + 6.2, 7.5, true, self::MUTED));
 
                 $valorTexto = $this->formatearResumen((string)$clave, $valor);
-                $valorTexto = $this->recortar($valorTexto, $anchoFila - 5, 13);
+                $valorTexto = $this->recortar($valorTexto, $anchoFila - 5, 13, true);
                 $this->c($this->textoCmd($valorTexto, $x + 2.6, $top + 13.6, 13, true, self::PRIMARY_DARK));
 
                 $x += $anchoFila + $gap;
@@ -258,10 +258,10 @@ class PdfBuilder
         $x = $this->marginLeft;
         foreach ($this->tablaActual['columnas'] as $i => $columna) {
             $ancho = $this->tablaActual['anchos'][$i];
-            $texto = $this->recortar((string)$columna, $ancho - 4.4, 8);
+            $texto = $this->recortar((string)$columna, $ancho - 4.4, 8, true);
             $derecha = $this->tablaActual['alineaciones'][$i] ?? false;
             $tx = $derecha
-                ? $x + $ancho - 2.2 - $this->anchoTexto($texto, 8)
+                ? $x + $ancho - 2.2 - $this->anchoTexto($texto, 8, true)
                 : $x + 2.2;
             $this->c($this->textoCmd($texto, $tx, $top + 5.6, 8, true, self::BLANCO));
             $x += $ancho;
@@ -283,7 +283,8 @@ class PdfBuilder
         $maxLineas = 1;
         foreach ($valores as $i => $valor) {
             $ancho = $this->tablaActual['anchos'][$i] ?? $this->maxWidth / count($valores);
-            $lineas[$i] = $this->envolverPorAncho((string)$valor, $ancho - $pad * 2, $size, 5);
+            $negrita = $i === 0;
+            $lineas[$i] = $this->envolverPorAncho((string)$valor, $ancho - $pad * 2, $size, 5, $negrita);
             $maxLineas = max($maxLineas, count($lineas[$i]));
         }
 
@@ -304,11 +305,11 @@ class PdfBuilder
             $ancho = $this->tablaActual['anchos'][$i] ?? $this->maxWidth / count($valores);
             $derecha = $this->tablaActual['alineaciones'][$i] ?? false;
             $negrita = $i === 0;
+            $ty = $top + $pad + $size * self::UNITS * 0.85;
             foreach ($lineas[$i] as $linea) {
                 $tx = $derecha
-                    ? $x + $ancho - $pad - $this->anchoTexto($linea, $size)
+                    ? $x + $ancho - $pad - $this->anchoTexto($linea, $size, $negrita)
                     : $x + $pad;
-                $ty = $top + $pad + $size * self::UNITS * 0.85;
                 $this->c($this->textoCmd($linea, $tx, $ty, $size, $negrita, self::TINTA));
                 $ty += $inter;
             }
@@ -423,7 +424,7 @@ class PdfBuilder
             $s .= $this->textoCmd('EIS SYSTEM  ·  ZONA WEB LARA', $this->marginLeft, 8, 7.5, true, self::CLARO);
             $s .= $this->textoCmd('DOCUMENTO OFICIAL', $this->pageWidth - $this->marginLeft, 8, 7.5, true, self::CLARO, 'D');
 
-            $titulo = $this->recortar($this->titulo !== '' ? $this->titulo : 'Reporte', $this->maxWidth, 16);
+            $titulo = $this->recortar($this->titulo !== '' ? $this->titulo : 'Reporte', $this->maxWidth, 16, true);
             $s .= $this->textoCmd($titulo, $this->marginLeft, 18, 16, true, self::BLANCO);
 
             $detalle = $this->periodo !== '' ? $this->periodo : $this->subtitulo;
@@ -436,7 +437,7 @@ class PdfBuilder
         $s .= $this->cajaCmd(0, 0, $this->pageWidth, 14, self::PRIMARY_DARK);
         $s .= $this->cajaCmd(0, 13.3, $this->pageWidth, 0.7, self::ACCENT);
         $s .= $this->textoCmd('EIS SYSTEM  ·  ZONA WEB LARA', $this->marginLeft, 9, 7, true, self::CLARO);
-        $titulo = $this->recortar($this->titulo !== '' ? $this->titulo : 'Reporte', $this->maxWidth / 2, 8);
+        $titulo = $this->recortar($this->titulo !== '' ? $this->titulo : 'Reporte', $this->maxWidth / 2, 8, true);
         $s .= $this->textoCmd($titulo, $this->pageWidth - $this->marginLeft, 9, 8, true, self::BLANCO, 'D');
         return $s;
     }
@@ -511,9 +512,9 @@ class PdfBuilder
     ): string {
         $size = max(5.0, min(28.0, $size));
         if ($alineacion === 'D') {
-            $x -= $this->anchoTexto($texto, $size);
+            $x -= $this->anchoTexto($texto, $size, $bold);
         } elseif ($alineacion === 'C') {
-            $x -= $this->anchoTexto($texto, $size) / 2;
+            $x -= $this->anchoTexto($texto, $size, $bold) / 2;
         }
         $y = $this->pageHeight - $top;
         return $this->colorCmd($color)
@@ -548,9 +549,9 @@ class PdfBuilder
     // Utilidades de texto
     // -----------------------------------------------------------------
 
-    private function xParaTexto(string $texto, float $size, string $alineacion): float
+    private function xParaTexto(string $texto, float $size, string $alineacion, bool $bold = false): float
     {
-        $ancho = $this->anchoTexto($texto, $size);
+        $ancho = $this->anchoTexto($texto, $size, $bold);
         return match ($alineacion) {
             'D' => $this->marginLeft + $this->maxWidth - $ancho,
             'C' => $this->marginLeft + ($this->maxWidth - $ancho) / 2,
@@ -558,30 +559,34 @@ class PdfBuilder
         };
     }
 
-    private function anchoTexto(string $texto, float $size): float
+    private function anchoTexto(string $texto, float $size, bool $bold = false): float
     {
-        return mb_strlen($texto) * $size * self::UNITS * 0.5;
+        // Estimación conservadora para Helvetica/Helvetica-Bold en WinAnsi.
+        $factor = $bold ? 0.56 : 0.52;
+        return mb_strlen($texto) * $size * self::UNITS * $factor;
     }
 
-    private function recortar(string $texto, float $anchoMm, float $size): string
+    private function recortar(string $texto, float $anchoMm, float $size, bool $bold = false): string
     {
-        if ($this->anchoTexto($texto, $size) <= $anchoMm) {
+        if ($this->anchoTexto($texto, $size, $bold) <= $anchoMm) {
             return $texto;
         }
-        $maxChars = max(4, (int)floor($anchoMm / max(0.1, $size * self::UNITS * 0.5)));
+        $factor = $bold ? 0.56 : 0.52;
+        $maxChars = max(4, (int)floor($anchoMm / max(0.1, $size * self::UNITS * $factor)));
         return mb_substr($texto, 0, max(1, $maxChars - 3)) . '...';
     }
 
-    private function envolverPorAncho(string $texto, float $anchoMm, float $size, int $maxLineas = 5): array
+    private function envolverPorAncho(string $texto, float $anchoMm, float $size, int $maxLineas = 5, bool $bold = false): array
     {
-        $maxChars = max(1, (int)floor($anchoMm / max(0.1, $size * self::UNITS * 0.52)));
+        $factor = $bold ? 0.56 : 0.52;
+        $maxChars = max(1, (int)floor($anchoMm / max(0.1, $size * self::UNITS * $factor)));
         $lineas = $this->envolver($texto, $maxChars);
         if (count($lineas) <= $maxLineas) {
             return $lineas;
         }
         $lineas = array_slice($lineas, 0, $maxLineas);
         $ultima = count($lineas) - 1;
-        $lineas[$ultima] = $this->recortar($lineas[$ultima], $anchoMm, $size);
+        $lineas[$ultima] = $this->recortar($lineas[$ultima], $anchoMm, $size, $bold);
         return $lineas;
     }
 

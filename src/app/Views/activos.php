@@ -25,7 +25,7 @@
         <div class="metric-card" style="margin:0;">
             <div class="metric-icon"><i class="material-icons">timer</i></div>
             <div class="metric-label">Ocupadas Ahora</div>
-            <div class="metric-value" id="kpi-ocupados" style="color:#ef6c00;">0</div>
+            <div class="metric-value" id="kpi-ocupados" style="color:var(--warning);">0</div>
             <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;">Sesiones abiertas</div>
         </div>
     </div>
@@ -33,7 +33,7 @@
         <div class="metric-card" style="margin:0;">
             <div class="metric-icon"><i class="material-icons">toggle_off</i></div>
             <div class="metric-label">Inactivos</div>
-            <div class="metric-value" id="kpi-inactivos" style="color:#c62828;">0</div>
+            <div class="metric-value" id="kpi-inactivos" style="color:var(--danger);">0</div>
             <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;">Desactivados</div>
         </div>
     </div>

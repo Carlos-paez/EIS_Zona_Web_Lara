@@ -1,4 +1,4 @@
-var CACHE_NAME = 'eis-cache-v20';
+var CACHE_NAME = 'eis-cache-v23';
 
 var STATIC_ASSETS = [
   'Public/css/material-icons.css',
@@ -45,7 +45,11 @@ var STATIC_ASSETS = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(STATIC_ASSETS);
+      return Promise.allSettled(
+        STATIC_ASSETS.map(function (asset) {
+          return cache.add(new Request(asset, { cache: 'reload' }));
+        })
+      );
     })
   );
   self.skipWaiting();

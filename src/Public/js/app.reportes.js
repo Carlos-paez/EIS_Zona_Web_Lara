@@ -176,7 +176,7 @@
             return true;
         }
 
-        function renderResumenKPIs(resumen) {
+                function renderResumenKPIs(resumen) {
             $resumenCards.empty().hide();
             if (!resumen || typeof resumen !== 'object') {
                 return;
@@ -184,6 +184,21 @@
 
             var fmtMoneda = function (num) {
                 return '$' + Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            };
+
+            var colorMap = {
+                indigo: { border: '#3949ab', bg: 'rgba(57,73,171,0.12)', fg: '#3949ab' },
+                teal: { border: '#00897b', bg: 'rgba(0,137,123,0.12)', fg: '#00897b' },
+                blue: { border: '#1e88e5', bg: 'rgba(30,136,229,0.12)', fg: '#1e88e5' },
+                cyan: { border: '#00acc1', bg: 'rgba(0,172,193,0.12)', fg: '#00acc1' },
+                green: { border: '#43a047', bg: 'rgba(67,160,71,0.12)', fg: '#43a047' },
+                'blue-grey': { border: '#546e7a', bg: 'rgba(84,110,122,0.12)', fg: '#546e7a' },
+                'amber darken-2': { border: '#ffa000', bg: 'rgba(255,160,0,0.12)', fg: '#ffa000' },
+                red: { border: '#e53935', bg: 'rgba(229,57,53,0.12)', fg: '#e53935' },
+                'deep-orange': { border: '#f4511e', bg: 'rgba(244,81,30,0.12)', fg: '#f4511e' },
+                'green darken-1': { border: '#43a047', bg: 'rgba(67,160,71,0.12)', fg: '#43a047' },
+                purple: { border: '#8e24aa', bg: 'rgba(142,36,170,0.12)', fg: '#8e24aa' },
+                'orange darken-2': { border: '#f57c00', bg: 'rgba(245,124,0,0.12)', fg: '#f57c00' }
             };
 
             var items = [];
@@ -234,14 +249,15 @@
             var colSize = items.length <= 2 ? 's12 m6' : (items.length === 3 ? 's12 m4' : 's12 m6 l3');
             var html = '';
             items.slice(0, 4).forEach(function (it) {
+                var c = colorMap[it.color] || colorMap.indigo;
                 html += '<div class="col ' + colSize + '">';
-                html += '  <div class="card-panel z-depth-1" style="border-radius:10px;padding:0.85rem 1rem;display:flex;align-items:center;gap:0.75rem;margin-bottom:0.5rem;background:var(--surface);border-left:4px solid var(--primary);">';
-                html += '    <div style="width:40px;height:40px;border-radius:8px;background:rgba(57,73,171,0.12);display:flex;align-items:center;justify-content:center;color:var(--primary);flex-shrink:0;">';
+                html += '  <div class="reporte-kpi-card" style="border-left-color:' + c.border + ';">';
+                html += '    <div class="reporte-kpi-icon" style="background:' + c.bg + ';color:' + c.fg + ';">';
                 html += '      <i class="material-icons">' + it.icon + '</i>';
                 html += '    </div>';
-                html += '    <div style="overflow:hidden;">';
-                html += '      <div style="font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;">' + $('<span>').text(it.label).html() + '</div>';
-                html += '      <div style="font-size:1.25rem;font-weight:700;color:var(--text);">' + $('<span>').text(it.val).html() + '</div>';
+                html += '    <div style="overflow:hidden;min-width:0;">';
+                html += '      <div class="reporte-kpi-label">' + $('<span>').text(it.label).html() + '</div>';
+                html += '      <div class="reporte-kpi-value">' + $('<span>').text(it.val).html() + '</div>';
                 html += '    </div>';
                 html += '  </div>';
                 html += '</div>';
@@ -249,8 +265,7 @@
 
             $resumenCards.html(html).slideDown(200);
         }
-
-        function renderResultado(data) {
+function renderResultado(data) {
             $loading.hide();
             $error.hide();
             $vacio.hide();

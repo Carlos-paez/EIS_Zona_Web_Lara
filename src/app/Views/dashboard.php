@@ -23,38 +23,38 @@ $fmt = fn($v) => '$' . number_format((float)$v, 2);
 <!-- ===== TARJETAS DE MÉTRICAS CLAVE (KPI) ===== -->
 <div class="row" style="margin-bottom:1.5rem;">
     <div class="col s12 m6 l3">
-        <div class="metric-card">
-            <div class="metric-icon"><i class="material-icons" style="font-size:2.5rem;">payments</i></div>
+        <div class="metric-card" style="margin:0;">
+            <div class="metric-icon"><i class="material-icons">payments</i></div>
             <div class="metric-label">Ventas Hoy</div>
             <div class="metric-value"><?php echo $fmt($hoy['total']); ?></div>
-            <div style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;"><i class="material-icons left" style="font-size:1rem;margin:0;">trending_up</i> <?php echo (int)$hoy['transacciones']; ?> transacciones</div>
+            <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;"><i class="material-icons left" style="font-size:1rem;margin:0;">trending_up</i> <?php echo (int)$hoy['transacciones']; ?> transacciones</div>
         </div>
     </div>
 
     <div class="col s12 m6 l3">
         <div class="metric-card danger">
-            <div class="metric-icon"><i class="material-icons" style="font-size:2.5rem;">warning</i></div>
+            <div class="metric-icon"><i class="material-icons">warning</i></div>
             <div class="metric-label">Stock Crítico</div>
             <div class="metric-value" style="color:var(--danger);"><?php echo (int)$stockCritico; ?></div>
-            <div style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;">Productos bajo mínimo</div>
+            <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;">Productos bajo mínimo</div>
         </div>
     </div>
 
     <div class="col s12 m6 l3">
         <div class="metric-card warning">
-            <div class="metric-icon"><i class="material-icons" style="font-size:2.5rem;">desktop_windows</i></div>
+            <div class="metric-icon"><i class="material-icons">desktop_windows</i></div>
             <div class="metric-label">Sesiones Cyber</div>
             <div class="metric-value"><?php echo (int)$sesionesCyber; ?></div>
-            <div style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;">Sesiones activas</div>
+            <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;">Sesiones activas</div>
         </div>
     </div>
 
     <div class="col s12 m6 l3">
         <div class="metric-card info">
-            <div class="metric-icon"><i class="material-icons" style="font-size:2.5rem;">assignment</i></div>
+            <div class="metric-icon"><i class="material-icons">assignment</i></div>
             <div class="metric-label">Solicitudes Pend.</div>
             <div class="metric-value" style="color:var(--warning);"><?php echo (int)$solicitudesPend; ?></div>
-            <div style="color:var(--text-muted);font-size:0.85rem;margin-top:0.5rem;">Cuentas por pagar</div>
+            <div style="color:var(--text-muted);font-size:0.7rem;margin-top:0.25rem;">Cuentas por pagar</div>
         </div>
     </div>
 </div>

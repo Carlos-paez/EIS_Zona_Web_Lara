@@ -26,7 +26,7 @@ El sistema administra múltiples aspectos de un negocio: ventas (POS), inventari
 | **Login/Auth** | `login.php` | `Usuario` | `AuthController` | `app.core.js` | Login/logout, session hardening, CSRF |
 | **Dashboard** | `dashboard.php` | `Dashboard` | `DashboardController` | `app.init.js`, `app.ui.js` | KPIs reales (ventas, stock crítico, sesiones cyber, solicitudes) |
 | **Inventario** | `inventario.php` | `Inventario` | `InventarioController` | `app.inventario.js` | CRUD productos, KPIs, stock, búsqueda/filtros |
-| **Ventas (POS)** | `ventas.php` | `Venta` | `VentaController` | `app.pos.js` | Carrito, catálogo, registro de venta transaccional con cliente get-or-create y descuento de stock |
+| **Ventas (POS)** | `ventas.php` | `Venta` | `VentaController` | `app.pos.js` | Carrito, catálogo, registro transaccional con cliente get-or-create, descuento de stock y generación de factura (PDF/imprimir) |
 | **Clientes** | `clientes.php` | `Cliente` | `ClienteController` | `app.clientes.js` | CRUD clientes, get-or-create por cédula |
 | **Proveedores (Órdenes)** | `proveedores.php` | `Proveedor` | `ProveedorController` | `app.proveedores.js` | Órdenes de abastecimiento |
 | **Proveedores (Gestión)** | `proveedores-gestion.php` | `ProveedorGestion` | `ProveedorGestionController` | `app.proveedores-gestion.js` | CRUD proveedores |
@@ -47,7 +47,7 @@ El sistema administra múltiples aspectos de un negocio: ventas (POS), inventari
 - Registro de errores sin exponer detalles al usuario: `App\Core\Logger` escribe en `src/logs/errores.md` (errores de PHP, excepciones y fatales vía `index.php`)
 - Barras de búsqueda en los menús desplegables (selects de Materialize) con filtro en tiempo real (`app.selects.js`); corregidas en v4.3 para que el menú ya no se cierre al hacer clic en la barra (bloqueo en fase de captura) ni el typeahead robe el foco (`keydown`/`keyup` con `stopPropagation`)
 - Operaciones **transaccionales** (ventas, asesorías, sesiones cyber) con get-or-create centralizado de clientes
-- Exportadores sin dependencias: **CSV**, **Excel (HTML)** y **PDF** (generador propio, `Exporter` + `PdfBuilder`)
+- Exportadores sin dependencias: **CSV**, **Excel (HTML)** y **PDF** (generador propio, `Exporter` + `PdfBuilder`); el POS genera factura descargable en PDF o imprimible tras la venta
 - Assets 100% locales, **Service Worker** (caché offline), **Manifest PWA** y página `offline.php`
 - Tema oscuro/claro con persistencia en localStorage, reloj en tiempo real, notificaciones toast
 
@@ -69,18 +69,25 @@ eis_zona_web_lara/
 │   │   └── create_user.php           # Script CLI para crear usuarios
 │   ├── app/
 │   │   ├── core/
-│   │   │   ├── Database.php          # Conexión PDO Singleton (moderna)
+│   │   │   ├── Database.php          # Conexión PDO Singleton (env vars con fallback local)
 │   │   │   ├── Model.php             # Clase base abstracta con helpers de validación
 │   │   │   ├── router.php            # Enrutador OOP (Front Controller)
-│   │   │   ├── Validator.php         # Coerción estricta de tipos (texto/int/decimal/fecha/enum/email/bool)
+│   │   │   ├── Validator.php         # Coerción estricta de tipos
+│   │   │   ├── ValidationException.php # Excepción de validación con errores por campo
+│   │   │   ├── Reglas.php            # Reglas de validación por módulo/campo
+│   │   │   ├── RegexRules.php        # Reglas regex compartidas
+│   │   │   ├── Permisos.php          # Catálogo y comprobación de permisos por rol
+│   │   │   ├── DataTable.php         # Paginación/búsqueda/orden server-side para DataTables
+│   │   │   ├── LoginThrottle.php     # Limitación de intentos de login
 │   │   │   ├── Logger.php            # Registro de errores en src/logs/errores.md
 │   │   │   ├── Exporter.php          # Exportación CSV / Excel / PDF
-│   │   │   └── PdfBuilder.php        # Generador de PDF mínimo
-│   │   ├── Controllers/              # 13 controladores (12 AJAX + Auth)
+│   │   │   └── PdfBuilder.php        # Generador de PDF en PHP puro
+│   │   ├── Controllers/              # 14 controladores (Base + 13 de módulo)
+│   │   │   ├── BaseController.php            # Base: index(), seguro(), helpers JSON/CSRF
 │   │   │   ├── AuthController.php            # Login/logout
 │   │   │   ├── ClienteController.php         # CRUD clientes
 │   │   │   ├── InventarioController.php      # CRUD inventario
-│   │   │   ├── VentaController.php           # POS: productos, clientes, registrar venta
+│   │   │   ├── VentaController.php           # POS: productos, clientes, registrar venta, factura
 │   │   │   ├── RolController.php             # Roles y permisos
 │   │   │   ├── ProveedorController.php       # Órdenes de abastecimiento
 │   │   │   ├── ProveedorGestionController.php # Gestión de proveedores
@@ -100,12 +107,12 @@ eis_zona_web_lara/
 │   │   │   └── crud_asesorias.php   # CRUD legacy procedural
 │   │   ├── template/
 │   │   │   └── layout.php           # Layout maestro (sidebar 12 rutas)
-│   │   └── Views/                    # 14 vistas (presentación pura, sin acceso a BD)
-│   │       ├── login.php, menu.php
+│   │   └── Views/                    # 16 vistas (presentación pura, sin acceso a BD)
+│   │       ├── login.php, menu.php, acceso_denegado.php
 │   │       ├── dashboard.php, inventario.php, ventas.php
 │   │       ├── clientes.php, proveedores.php, proveedores-gestion.php
 │   │       ├── ciberControl.php, reportes.php, activos.php
-│   │       ├── asesorias.php, usuarios.php, roles.php
+│   │       ├── asesorias.php, usuarios.php, roles.php, manual_usuario.php
 │   ├── Database/
 │   │   ├── estructura.sql            # Esquema BD (21 tablas)
 │   │   ├── seed_data.sql             # Datos de prueba
@@ -114,7 +121,7 @@ eis_zona_web_lara/
 │   │   └── usuario dev.txt           # Credenciales de usuario dev
 │   └── Public/
 │       ├── css/                      # styles, login, materialize, material-icons, dataTables.materialize (local)
-│       ├── js/                       # jQuery, Materialize, DataTables + 17 módulos app.*.js
+│       ├── js/                       # jQuery, Materialize, DataTables, jsPDF/html2canvas + 18 módulos app.*.js
 │       └── fonts/                    # MaterialIcons-Regular.ttf (local)
 ├── docs/                             # Documentación del proyecto
 ├── vendor/                           # Autoloader de Composer
@@ -180,13 +187,14 @@ eis_zona_web_lara/
 
 2. **Configurar la base de datos**
 
-   Editar las credenciales en dos lugares (`src/Config/database.php` y `src/app/core/Database.php`):
-   ```php
-   $host = "localhost";
-   $db   = "zona_web_lara";
-   $user = "root";
-   $pass = "";   // Cambiar por tu contraseña
-   ```
+   La conexión principal usa `src/app/core/Database.php` (Singleton PDO) y lee variables de entorno con fallback local:
+
+   - `DB_HOST` (default `localhost`)
+   - `DB_NAME` (default `zona_web_lara`)
+   - `DB_USER` (default `root`)
+   - `DB_PASS` (default vacío)
+
+   Para Docker/entornos distintos, define esas variables. `src/Config/database.php` se mantiene como configuración legacy para componentes antiguos.
 
 3. **Crear la base de datos**
    ```bash
@@ -300,9 +308,9 @@ Ambas ramas respetan el mismo ciclo: la vista nunca habla con la base de datos. 
 
 ### Offline / PWA
 - Assets locales (sin CDNs)
-- Service Worker (`sw.js`) con estrategia **Stale-While-Revalidate** y caché versionada (`CACHE_NAME = 'eis-cache-v13'`)
+- Service Worker (`sw.js`) con estrategia **Stale-While-Revalidate** y caché versionada (`CACHE_NAME = 'eis-cache-v23'`)
 - Página offline (`offline.php`) y manifiesto (`manifest.json`)
-- Al corregir un JS servido por el SW hay que subir `CACHE_NAME` (v12→v13 al integrar `app.ajax.js`) para que el navegador reemplace el SW y no sirva el script obsoleto
+- Al corregir un JS/CSS servido por el SW hay que subir `CACHE_NAME` para que el navegador reemplace el SW y no sirva assets obsoletos
 
 ---
 
@@ -311,6 +319,8 @@ Ambas ramas respetan el mismo ciclo: la vista nunca habla con la base de datos. 
 Esquema en `src/Database/estructura.sql` con **21 tablas** InnoDB:
 
 `roles, permisos, categoria, clientes, cliente_asesoria, proveedores, status_seguimiento, tipo_asesoria, tarifas, tipo_activo, rol_usuarios, usuarios, permisos_rol, productos, orden_de_venta, lineas_venta, orden_abastecimiento, lineas_abastecimiento, asesoria, activos, sesion_ciber`
+
+> **Nota:** `orden_de_venta.activo` forma parte del esquema base (`estructura.sql`) y de la migración de borrado lógico (`migracion_borrado_logico.sql`) para instalaciones existentes. Esto evita errores al consultar/generar facturas en BD actualizadas.
 
 > **Nota v4.1:** La tabla `roles` ahora incluye las columnas `descripcion` (VARCHAR 500) y `created_at` (TIMESTAMP). Para instalaciones existentes, aplicar el siguiente `ALTER TABLE` (o reimportar `estructura.sql` + `seed_data.sql`):
 > ```sql
@@ -371,17 +381,17 @@ Diseño conceptual, lógico y físico de la base de datos, ER y diagrama de clas
 
 | Métrica | Valor |
 |---------|-------|
-| Controladores | 13 (12 AJAX + Auth) |
+| Controladores | 14 (BaseController + 13 módulos) |
 | Modelos | 15 (12 POO + 3 legacy) |
-| Vistas | 14 |
-| Core OOP | 7 (Database, Model, Router, Validator, Logger, Exporter, PdfBuilder) |
-| Archivos JS | 21 (17 módulos `app*.js` + 4 librerías/integración) |
-| Archivos CSS | 5 |
-| Archivos SQL | 4 (estructura + 3 seed/ejemplos) |
+| Vistas | 16 |
+| Core OOP | 13 (Database, Model, Router, Validator, ValidationException, Reglas, RegexRules, Permisos, DataTable, LoginThrottle, Logger, Exporter, PdfBuilder) |
+| Archivos JS | 27 (18 módulos `app*.js` + 9 librerías/integración) |
+| Archivos CSS | 8 |
+| Archivos SQL | 8 (estructura + 4 migraciones + 3 seeds/ejemplos) |
 | Tablas en BD | 21 |
 | Módulos del sistema | 13 |
 | Dependencias CDN | 0 (100% local) |
-| Exportadores | CSV, Excel, PDF (sin librerías) |
+| Exportadores | CSV, Excel, PDF (sin librerías); POS con factura PDF/imprimir |
 
 ---
 
@@ -412,4 +422,4 @@ Email: carlospaezguerra@gmail.com
 ---
 
 **Última actualización**: Noviembre 2026
-**Estado**: En desarrollo activo (rama `Carlos`). Todos los módulos funcionales con **MVC estricto** + AJAX + BD + tablas con DataTables. Versión actual **4.5**: 13 controladores, 12 modelos POO, `Validator` + `Logger`, manejo global de errores, módulo de usuarios propio, barras de búsqueda en selects corregidas (bloqueo en captura + typeahead) y validación/notificaciones con jQuery Validation + jQuery Toast (caché del SW `eis-cache-v9`). Las vistas ya no acceden a modelos ni a la base de datos: el `Router` llama a `index()` del controlador y entrega los datos listos para presentar.
+**Estado**: En desarrollo activo (rama `Carlos`). Módulos funcionales con **MVC estricto** + AJAX + BD + DataTables. Base actual: 14 controladores (Base + 13 módulos), 15 modelos (12 POO + 3 legacy), 13 archivos core, validación centralizada (`Validator`/`Reglas`/`RegexRules`), permisos y paginación server-side (`DataTable`). POS con factura PDF/imprimible; exportes de reportes en CSV/Excel/PDF. Service Worker en caché `eis-cache-v23`.
