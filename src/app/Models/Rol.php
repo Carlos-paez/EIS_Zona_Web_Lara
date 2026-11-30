@@ -171,12 +171,46 @@ class Rol extends Model
         $permiso_ids = array_map('intval', $permiso_ids);
         $permiso_ids = array_values(array_unique($permiso_ids));
 
-        $stmtIds = $this->getDb()->query("SELECT id FROM permisos");
-        $permitidos = array_map('intval', array_column($stmtIds->fetchAll(), 'id'));
+        $stmtIds = $this->getDb()->query("SELECT id, permisos FROM permisos");
+        $filasPermisos = $stmtIds->fetchAll();
+
+        // Mapas auxiliares para resolver nombres e identificar los permisos base.
+        $nombresPorId = [];
+        $idsPorNombre = [];
+        foreach ($filasPermisos as $fila) {
+            $id     = (int)$fila['id'];
+            $nombre = (string)$fila['permisos'];
+            $nombresPorId[$id]  = $nombre;
+            $idsPorNombre[$nombre] = $id;
+        }
+
+        $permitidos = array_keys($nombresPorId);
 
         $permiso_ids = array_values(array_filter($permiso_ids, function (int $pid) use ($permitidos) {
             return $pid > 0 && in_array($pid, $permitidos, true);
         }));
+
+        // Un permiso de acción ("modulo:verbo") no sirve de nada sin su
+        // permiso base: el menú no muestra el módulo y las acciones se
+        // deniegan. Se completa automáticamente para que la matriz guardada
+        // sea siempre coherente, aunque el cliente no haya enviado la base.
+        foreach ($permiso_ids as $pid) {
+            $nombre = $nombresPorId[$pid] ?? '';
+            $base   = Permisos::permisoBaseDe($nombre);
+            if ($base === '' || $base === $nombre) {
+                continue;
+            }
+
+            $baseId = $idsPorNombre[$base] ?? null;
+            if ($baseId !== null) {
+                $permiso_ids[] = $baseId;
+            }
+        }
+
+        $permiso_ids = array_values(array_unique($permiso_ids));
+        if (count($permiso_ids) > 200) {
+            throw new \InvalidArgumentException('Se superó el máximo de permisos permitidos.');
+        }
 
         $this->getDb()->beginTransaction();
         try {

@@ -547,6 +547,19 @@ final class Permisos
     }
 
     /**
+     * Devuelve la parte base de un permiso compuesto.
+     *
+     * Ejemplo: "gestion_proveedores:crear" => "gestion_proveedores".
+     * Si el permiso no tiene verbo, se devuelve tal cual.
+     */
+    public static function permisoBaseDe(string $permiso): string
+    {
+        $posicion = strpos($permiso, self::PREFIJO_VERBO);
+
+        return $posicion === false ? $permiso : substr($permiso, 0, $posicion);
+    }
+
+    /**
      * Páginas a las que el usuario autenticado tiene acceso.
      *
      * @return string[]

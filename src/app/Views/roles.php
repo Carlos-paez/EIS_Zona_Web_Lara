@@ -164,7 +164,7 @@
             <a href="#!" class="modal-close btn-flat" style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;"><i class="material-icons">close</i></a>
         </div>
         <!-- Descripción -->
-        <p style="color:var(--text-muted);margin-bottom:1.25rem;font-size:0.9rem;">Selecciona los módulos a los que este rol tendrá acceso:</p>
+        <p style="color:var(--text-muted);margin-bottom:1.25rem;font-size:0.9rem;">Selecciona los módulos a los que este rol tendrá acceso. Al activar una acción se activa también el acceso a su módulo.</p>
         <!-- Campo oculto para el ID del rol -->
         <input type="hidden" id="permisos-rol-id" value="">
         <!-- Contenedor donde se renderizan los switches de permisos (generado dinámicamente por JS) -->

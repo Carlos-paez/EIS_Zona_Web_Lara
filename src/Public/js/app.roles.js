@@ -230,6 +230,14 @@ $(function () {
                 // Renderizo cada grupo con su cabecera y permisos.
                 $.each(orden, function (idx, modulo) {
                     var grupo = grupos[modulo];
+
+                    // Permiso base del módulo (el que controla el acceso).
+                    var baseItem = null;
+                    $.each(grupo.items, function (j, item) {
+                        if (item.esBase) baseItem = item;
+                    });
+                    var baseId = baseItem ? String(baseItem.id) : '';
+
                     html += '<div class="permiso-grupo" style="margin-bottom:1rem;">';
                     html += '  <div style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.75rem;background:linear-gradient(90deg, rgba(57,73,171,0.08) 0%, transparent 100%);border-left:3px solid var(--primary);border-radius:4px;">';
                     html += '    <i class="material-icons" style="color:var(--primary);font-size:1.2rem;">' + $('<span>').text(grupo.icono).html() + '</i>';
@@ -242,11 +250,20 @@ $(function () {
                         var icono = p.icono || grupo.icono || 'lock_open';
                         var etiqueta = p.etiqueta || p.nombre;
 
+                        // Datos para mantener la coherencia entre el permiso base
+                        // del módulo y sus permisos de acción.
+                        var atributos = ' data-modulo="' + $('<span>').text(modulo).html() + '"';
+                        if (p.esBase) {
+                            atributos += ' data-es-base="1"';
+                        } else if (baseId) {
+                            atributos += ' data-base-id="' + baseId + '"';
+                        }
+
                         // Construyo un item con etiqueta, ícono y toggle switch
                         html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:0.55rem 0.75rem;background:var(--surface-hover);border-radius:8px;">';
                         html += '  <span style="font-weight:500;font-size:0.88rem;display:flex;align-items:center;gap:0.5rem;"><i class="material-icons" style="font-size:1rem;color:var(--text-muted);">' + $('<span>').text(icono).html() + '</i> ' + $('<span>').text(etiqueta).html() + '</span>';
                         // Switch de Materialize: checked si está asignado
-                        html += '  <div class="switch"><label><input type="checkbox" class="permiso-checkbox" value="' + p.id + '"' + (checked ? ' checked' : '') + '><span class="lever"></span></label></div>';
+                        html += '  <div class="switch"><label><input type="checkbox" class="permiso-checkbox" value="' + p.id + '"' + atributos + (checked ? ' checked' : '') + '><span class="lever"></span></label></div>';
                         html += '</div>';
                     });
 
@@ -256,6 +273,14 @@ $(function () {
 
                 // Inserto los grupos de permisos en el contenedor
                 $('#permisos-container').html(html || '<p style="color:var(--text-muted);text-align:center;">No hay permisos disponibles</p>');
+
+                // Coherencia inicial: si el módulo ya tiene alguna acción
+                // asignada pero le falta el permiso base, se marca la base.
+                $('.permiso-checkbox[data-base-id]').each(function () {
+                    if ($(this).is(':checked')) {
+                        $('.permiso-checkbox[value="' + $(this).attr('data-base-id') + '"]').prop('checked', true);
+                    }
+                });
                 },
                 onError: function () {
                     $('#permisos-container').html('<p style="color:var(--danger);text-align:center;">No se pudieron cargar los permisos del rol. Intenta de nuevo.</p>');
@@ -390,6 +415,27 @@ $(function () {
             },
             errorMessage: EIS.ERROR_CONEXION
         });
+    });
+
+    // Coherencia de permisos: una acción ("modulo:verbo") solo tiene sentido
+    // si el módulo tiene marcado su permiso base de acceso.
+    $(document).on('change', '.permiso-checkbox', function () {
+        var $check = $(this);
+        var modulo = String($check.attr('data-modulo') || '');
+
+        // Permiso base: al quitar el acceso al módulo se quitan sus acciones.
+        if ($check.is('[data-es-base]')) {
+            if (!$check.is(':checked')) {
+                $('.permiso-checkbox[data-modulo="' + modulo + '"]').not($check).prop('checked', false);
+            }
+            return;
+        }
+
+        // Acción: al marcarla se marca automáticamente el acceso al módulo.
+        var baseId = $check.attr('data-base-id');
+        if ($check.is(':checked') && baseId) {
+            $('.permiso-checkbox[value="' + baseId + '"]').prop('checked', true);
+        }
     });
 
     // Botón "Guardar" en modal de permisos
