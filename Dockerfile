@@ -5,7 +5,7 @@ FROM php:8.3-apache
 
 # Dependencias + extensiones requeridas por la app:
 #   - pdo_mysql : conexión PDO a MySQL (obligatoria)
-#   - mbstring  : usada por Validator, Model, PdfBuilder, controllers
+#   - mbstring  : usada por Validator, Model, FpdfDocument y controladores
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libonig-dev \
     && docker-php-ext-install pdo_mysql mbstring \

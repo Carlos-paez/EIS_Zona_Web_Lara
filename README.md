@@ -47,7 +47,7 @@ El sistema administra múltiples aspectos de un negocio: ventas (POS), inventari
 - Registro de errores sin exponer detalles al usuario: `App\Core\Logger` escribe en `src/logs/errores.md` (errores de PHP, excepciones y fatales vía `index.php`)
 - Barras de búsqueda en los menús desplegables (selects de Materialize) con filtro en tiempo real (`app.selects.js`); corregidas en v4.3 para que el menú ya no se cierre al hacer clic en la barra (bloqueo en fase de captura) ni el typeahead robe el foco (`keydown`/`keyup` con `stopPropagation`)
 - Operaciones **transaccionales** (ventas, asesorías, sesiones cyber) con get-or-create centralizado de clientes
-- Exportadores sin dependencias: **CSV**, **Excel (HTML)** y **PDF** (generador propio, `Exporter` + `PdfBuilder`); el POS genera factura descargable en PDF o imprimible tras la venta
+- Exportadores: **CSV**, **Excel (HTML)** y **PDF generado siempre en PHP con FPDF** (`Exporter` + `FpdfDocument`); el POS descarga la factura en PDF desde el servidor y el manual se exporta con el mismo motor
 - Assets 100% locales, **Service Worker** (caché offline), **Manifest PWA** y página `offline.php`
 - Tema oscuro/claro con persistencia en localStorage, reloj en tiempo real, notificaciones toast
 
@@ -81,8 +81,11 @@ eis_zona_web_lara/
 │   │   │   ├── LoginThrottle.php     # Limitación de intentos de login
 │   │   │   ├── Logger.php            # Registro de errores en src/logs/errores.md
 │   │   │   ├── Exporter.php          # Exportación CSV / Excel / PDF
-│   │   │   └── PdfBuilder.php        # Generador de PDF en PHP puro
-│   │   ├── Controllers/              # 14 controladores (Base + 13 de módulo)
+│   │   │   ├── FpdfDocument.php      # Base de todos los PDF (FPDF): cabecera, pie, tablas
+│   │   │   ├── ReportePdf.php        # PDF de reportes estratégicos
+│   │   │   ├── FacturaPdf.php        # PDF de facturas del POS
+│   │   │   └── ManualPdf.php         # PDF del manual de usuario
+│   │   ├── Controllers/              # 15 controladores (Base + 14 de módulo)
 │   │   │   ├── BaseController.php            # Base: index(), seguro(), helpers JSON/CSRF
 │   │   │   ├── AuthController.php            # Login/logout
 │   │   │   ├── ClienteController.php         # CRUD clientes
@@ -96,6 +99,7 @@ eis_zona_web_lara/
 │   │   │   ├── ActivoController.php          # Activos fijos
 │   │   │   ├── DashboardController.php       # KPIs del panel
 │   │   │   ├── ReporteController.php         # Reportes y exportación
+│   │   │   ├── ManualController.php          # Exportación del manual a PDF
 │   │   │   └── UsuarioController.php         # CRUD de usuarios
 │   │   ├── Models/
 │   │   │   ├── Usuario.php, Cliente.php, Inventario.php, Venta.php
@@ -121,7 +125,7 @@ eis_zona_web_lara/
 │   │   └── usuario dev.txt           # Credenciales de usuario dev
 │   └── Public/
 │       ├── css/                      # styles, login, materialize, material-icons, dataTables.materialize (local)
-│       ├── js/                       # jQuery, Materialize, DataTables, jsPDF/html2canvas + 18 módulos app.*.js
+│       ├── js/                       # jQuery, Materialize, DataTables y módulos app.*.js (sin generadores de PDF en cliente)
 │       └── fonts/                    # MaterialIcons-Regular.ttf (local)
 ├── docs/                             # Documentación del proyecto
 ├── vendor/                           # Autoloader de Composer
@@ -287,9 +291,10 @@ Ambas ramas respetan el mismo ciclo: la vista nunca habla con la base de datos. 
 - Rechaza valores fuera de rango/enum y control characters (`rechazarControl`)
 - Integrada en los controladores para sanear la entrada antes de delegar en el modelo
 
-### Exportación de Reportes (`App\Core\Exporter` + `PdfBuilder`)
+### Exportación de Reportes (`App\Core\Exporter` + FPDF)
 - `Exporter::csv()`, `excel()` y `pdf()` convierten `{columnas, filas}` en descargas
-- `PdfBuilder` genera un PDF mínimo y válido (texto + tabla) sin librerías externas
+- `FpdfDocument` centraliza cabecera, pie, tablas y conversión UTF-8 para **todos** los PDF; `ReportePdf`, `FacturaPdf` y `ManualPdf` lo extienden
+- Las tablas calculan el número de líneas de cada celda antes de dibujar la fila, evitando el texto superpuesto; la cabecera se repite automáticamente en cada página
 - `ReporteController::exportar` valida CSRF, rango de fechas y formato permitido
 
 ### JavaScript Modular
@@ -381,17 +386,17 @@ Diseño conceptual, lógico y físico de la base de datos, ER y diagrama de clas
 
 | Métrica | Valor |
 |---------|-------|
-| Controladores | 14 (BaseController + 13 módulos) |
+| Controladores | 15 (BaseController + 14 módulos) |
 | Modelos | 15 (12 POO + 3 legacy) |
 | Vistas | 16 |
-| Core OOP | 13 (Database, Model, Router, Validator, ValidationException, Reglas, RegexRules, Permisos, DataTable, LoginThrottle, Logger, Exporter, PdfBuilder) |
-| Archivos JS | 27 (18 módulos `app*.js` + 9 librerías/integración) |
+| Core OOP | 16 (Database, Model, Router, Validator, ValidationException, Reglas, RegexRules, Permisos, DataTable, LoginThrottle, Logger, Exporter, FpdfDocument, ReportePdf, FacturaPdf, ManualPdf) |
+| Archivos JS | 25 (18 módulos `app*.js` + 7 librerías/integración) |
 | Archivos CSS | 8 |
 | Archivos SQL | 8 (estructura + 4 migraciones + 3 seeds/ejemplos) |
 | Tablas en BD | 21 |
 | Módulos del sistema | 13 |
 | Dependencias CDN | 0 (100% local) |
-| Exportadores | CSV, Excel, PDF (sin librerías); POS con factura PDF/imprimir |
+| Exportadores | CSV, Excel y PDF (FPDF en PHP); reportes, factura del POS y manual usan el mismo motor |
 
 ---
 
@@ -406,12 +411,13 @@ Email: carlospaezguerra@gmail.com
 
 | Versión | Fecha | Descripción |
 |---------|-------|-------------|
+| 4.6 | Nov 2026 | **Todos los PDF se generan en PHP con FPDF**: se eliminó el generador casero `PdfBuilder` y las librerías de cliente `jsPDF`/`html2canvas`. Reportes, factura del POS y manual usan `FpdfDocument` como base común, con tablas que calculan la altura de cada fila (sin texto superpuesto), encabezado repetido por página, resumen ejecutivo, cebra y paginación. El manual se maqueta desde su propio HTML y la factura se descarga desde el servidor con CSRF |
 | 4.5 | Nov 2026 | **MVC estricto**: el `Router` es el único punto de entrada y llama a `index()` de cada controlador para preparar los datos de la vista; las vistas dejaron de instanciar modelos y de acceder a PDO/`$_GET`/`$_POST`/`$_SESSION`. Se añadieron `BaseController::index()` y `BaseController::seguro()`, `Router::datosControlador()`/`renderVista()`/`renderLayout()` con `extract(EXTR_SKIP)`, y `calcularKpis()` unificado en `ProveedorController` y `UsuarioController`. Se eliminó la vista `login_validate.php` (el POST se despacha a `AuthController::login()`), se corrigió `CiberController::iniciar()` y se bloquearon por HTTP las capas internas (`src/.htaccess` y vhost de Docker). Las actualizaciones dinámicas siguen usando **jQuery AJAX** (`EIS.ajax`, `?pagina=X&action=Y`) |
 | 4.4 | Nov 2026 | Integración de **jQuery Validation 1.21.0** y **jQuery Toast 1.3.2** (locales) en todos los formularios del sistema: reglas generadas desde HTML5 y `data-validate`, reutilizando `regex_validations.json` como fuente única mediante la regla puente `eisRegla`; mensajes en español, resaltado Materialize, panel de errores y notificaciones toast con soporte de tema claro/oscuro. Se añadieron los assets `jquery.validate.min.js`, `jquery.toast.min.js`, `jquery.toast.min.css` y `forms.eis.css`, y se actualizó el Service Worker a `eis-cache-v9` |
 | 4.3 | Sep 2026 | Corrección de dos bugs en la **barra de búsqueda de selects** de Materialize (`app.selects.js`): Materialize 1.0.0 cerraba el menú al hacer clic en la barra porque su handler de cierre está en `document.body` en **fase de captura** (fix: bloqueador en captura sobre `document` con `stopPropagation` para `click`/`touchend` dentro de `.eis-select-search`) y el typeahead (`_handleDropdownKeydown`) robaba el foco al escribir (fix: `keydown`/`keyup` con `stopPropagation` en el input, con `restablecerBusqueda()` al abrir el menú). **Versionado de caché del Service Worker**: `sw.js` pasó a `eis-cache-v5` (Stale-While-Revalidate); subir `CACHE_NAME` obliga a reemplazar el SW y deja de servirse el script obsoleto. Verificado el selector de clientes del POS (`EIS.activarBusquedaEnSelect('#posClienteSelect', ...)`) |
 | 4.2 | Sep 2026 | Módulo **Usuarios** con controlador propio (`UsuarioController` + `app.usuarios.js`), **manejo global de errores** en `index.php` con `App\Core\Logger` (registro en `src/logs/errores.md`, respuesta genérica al usuario), **`Validator`** de coerción estricta de tipos, barras de búsqueda en selects de Materialize (`EIS.habilitarBusquedaEnSelects`, `EIS.activarBusquedaEnSelect`), pulido visual general y corrección del render de reportes/clientes del POS |
 | 4.1 | Sep 2026 | Integración de **jQuery DataTables** (local) en todas las tablas principales (ordenamiento, paginación y búsqueda): Inventario, Clientes, Activos, Roles, Usuarios, Proveedores, Asesorías, Reportes, Cyber historial y Dashboard; helpers `EIS.datatable*` en `app.core.js` y tema Materialize oscuro/claro; corrección de 7 bugs de funcionalidad: eliminación de handlers demo en `app.ui.js` (reportes y `.btn-nuevo`), campos `direccion`/`telefono` opcionales en clientes, checkbox `activa` corregido con `isset()` en activos, `asignarRolAUsuario()` resuelve `rol_usuarios.id`, soporte completo de `descripcion`/`created_at` en roles, e INSERT corregido de `cliente_asesoria` |
-| 4.x | Ago 2026 | Dashboard y Reportes conectados a datos reales con exportación (CSV/Excel/PDF vía `Exporter`/`PdfBuilder`); registro de clientes en POS; CRUD de Activos; CiberControl con sesiones iniciar/finalizar y CRUD de PCs |
+| 4.x | Ago 2026 | Dashboard y Reportes conectados a datos reales con exportación (CSV/Excel y PDF vía `Exporter`); registro de clientes en POS; CRUD de Activos; CiberControl con sesiones iniciar/finalizar y CRUD de PCs |
 | 3.3 | Jul 2026 | Validación backend completa: helpers reutilizables, existence checks, coherencia de datos |
 | 3.2 | Jul 2026 | Seguridad: CSRF, XSS, session hardening, módulos Clientes y ProveedorGestion |
 | 3.1 | 2026 | Migración a OOP: Router, Database Singleton, Model abstracto; módulos Usuarios, Roles, Proveedores |

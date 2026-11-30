@@ -82,7 +82,10 @@ src/
 │   │   ├── DataTable.php        # Paginacion/busqueda/orden server-side
 │   │   ├── Logger.php           # Registro de errores en src/logs/errores.md
 │   │   ├── Exporter.php         # Exportacion CSV/Excel/PDF
-│   │   └── PdfBuilder.php       # Generador de PDF en PHP puro
+│   │   ├── FpdfDocument.php     # Base FPDF comun (cabecera, pie, tablas, paginacion)
+│   │   ├── ReportePdf.php       # PDF de reportes
+│   │   ├── FacturaPdf.php       # Factura del POS en PDF
+│   │   └── ManualPdf.php        # Manual de usuario en PDF
 │   ├── Controllers/             # 14 controladores (Base + 13 módulos)
 │   │   ├── BaseController.php           # Base comun
 │   │   ├── AuthController.php           # Login/logout
@@ -122,7 +125,7 @@ src/
 │   └── usuario dev.txt          # Credenciales dev
 └── Public/
     ├── css/                     # styles, login, materialize, material-icons (locales)
-    ├── js/                      # jquery + materialize + DataTables + jsPDF/html2canvas + 18 modulos app.*.js
+    ├── js/                      # jquery + materialize + DataTables + 18 modulos app.*.js
     └── fonts/                   # MaterialIcons-Regular.ttf (local)
 ```
 
@@ -246,7 +249,7 @@ y el motor de tables `jquery.dataTables.min.js` + `dataTables.materialize.js` (e
 - `Validator.php`: clase final con reglas de validacion estaticas
 - `Database.php`: Singleton PDO
 - `Logger.php`: registro de errores en `src/logs/errores.md`
-- `Exporter.php` + `PdfBuilder.php`: exportacion CSV/Excel/PDF sin dependencias
+- `Exporter.php` + `FpdfDocument.php`/`ReportePdf.php`: exportacion CSV/Excel y PDF con FPDF
 
 ### Frontend
 - Materialize CSS 1.0.0 (local)

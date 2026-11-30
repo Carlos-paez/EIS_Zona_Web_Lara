@@ -17,7 +17,10 @@ src/
 │   │   ├── Exporter.php         ← Exportaciones CSV/Excel/PDF
 │   │   ├── Model.php            ← Clase base abstracta con helpers de validacion
 │   │   ├── Validator.php        ← Clase final con reglas de validacion estaticas
-│   │   ├── PdfBuilder.php       ← Generacion de PDF para reportes
+│   │   ├── FpdfDocument.php     ← Base FPDF comun (cabecera, pie, tablas, paginacion)
+│   │   ├── ReportePdf.php       ← Generacion de PDF para reportes
+│   │   ├── FacturaPdf.php       ← Factura del POS en PDF
+│   │   ├── ManualPdf.php        ← Manual de usuario en PDF
 │   │   └── router.php           ← Enrutador OOP (clase Router, mapa CONTROLLERS, dispatchAction, CSRF)
 │   ├── Controllers/             ← 14 controladores (Base + 13 modulos) con namespace
 │   │   ├── AuthController.php   ← Login/logout con sesiones + CSRF + session_regenerate_id

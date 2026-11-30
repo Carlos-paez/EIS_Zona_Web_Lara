@@ -228,6 +228,7 @@ final class Permisos
             'productos'     => null,
             'clientes'      => null,
             'buscarCliente' => null,
+            'factura'       => null,
             'registrar'     => 'registrar',
         ],
         'clientes' => [
@@ -328,6 +329,9 @@ final class Permisos
             'filtros'   => null,
             'consultar' => null,
             'exportar'  => 'exportar',
+        ],
+        'manual_usuario' => [
+            'exportar_pdf' => null,
         ],
     ];
 

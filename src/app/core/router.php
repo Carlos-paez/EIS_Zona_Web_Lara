@@ -14,6 +14,7 @@ use App\Controllers\AsesoriaController;
 use App\Controllers\CiberController;
 use App\Controllers\DashboardController;
 use App\Controllers\ReporteController;
+use App\Controllers\ManualController;
 use App\Controllers\UsuarioController;
 
 /**
@@ -68,6 +69,7 @@ class Router
         'activos'            => ActivoController::class,
         'dashboard'          => DashboardController::class,
         'reportes'           => ReporteController::class,
+        'manual_usuario'     => ManualController::class,
         'usuarios'           => UsuarioController::class,
     ];
 

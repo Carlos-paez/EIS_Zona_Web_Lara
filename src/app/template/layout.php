@@ -285,10 +285,8 @@
     <!-- ========== SCRIPTS ESPECÍFICOS POR PÁGINA (CARGA CONDICIONAL) ========== -->
     <!-- Solo se cargan si la página actual coincide con el módulo correspondiente -->
 
-    <!-- Módulo POS (Punto de Venta) -->
+    <!-- Módulo POS (Punto de Venta). La factura en PDF se genera en PHP con FPDF. -->
     <?php if ($pagina === 'ventas'): ?>
-        <script src="Public/js/html2canvas.min.js"></script>
-        <script src="Public/js/jspdf.umd.min.js"></script>
         <script src="Public/js/app.pos.js"></script>
     <?php endif; ?>
 
@@ -342,11 +340,6 @@
         <script src="Public/js/app.usuarios.js"></script>
     <?php endif; ?>
 
-    <!-- Manual de usuario: generación directa del PDF (librerías locales) -->
-    <?php if ($pagina === 'manual_usuario'): ?>
-        <script src="Public/js/html2canvas.min.js"></script>
-        <script src="Public/js/jspdf.umd.min.js"></script>
-    <?php endif; ?>
 
     <!-- Global 403 handler for AJAX requests -->
     <script>

@@ -95,7 +95,10 @@ EIS_Zona_Web_Lara/
 │   │   │   ├── Validator.php           # Validación estricta de los datos entrantes
 │   │   │   ├── Logger.php              # Registra errores en src/logs/errores.md
 │   │   │   ├── Exporter.php            # Genera CSV / Excel / PDF
-│   │   │   ├── PdfBuilder.php          # Construye un PDF mínimo sin librerías
+│   │   │   ├── FpdfDocument.php        # Base FPDF común (cabecera, pie, tablas, paginación)
+│   │   │   ├── ReportePdf.php          # PDF de reportes
+│   │   │   ├── FacturaPdf.php          # Factura del POS
+│   │   │   ├── ManualPdf.php           # Manual de usuario
 │   │   │   └── router.php              # ← El enrutador (decide qué se ejecuta)
 │   │   ├── Controllers/                # 13 controladores
 │   │   │   ├── AuthController.php      # Iniciar / cerrar sesión
@@ -1734,9 +1737,9 @@ public static function csv(string $titulo, array $columnas, array $filas): void
   `"\xEF\xBB\xBF"` es el BOM UTF-8, para que Excel muestre bien los acentos.
 
 Para Excel usa un HTML especial de Microsoft que Excel abre como tabla; para PDF usa
-`PdfBuilder` (que genera un PDF mínimo sin librerías externas). Lo importante es el patrón:
-**todos terminan en `self::send($mime, $nombre, $contenido)`**, que pone
-`Content-Disposition: attachment` (fuerza descarga) e imprime el contenido.
+`ReportePdf` (construido sobre FPDF, con tablas que calculan la altura de cada fila). Lo importante es el patrón:
+**todos terminan en una descarga con `Content-Disposition: attachment`** (fuerza descarga) e imprimen el contenido.
+Los PDF se sirven desde PHP con `Exporter::descargarPdf()`; ya no se generan en el navegador.
 
 ---
 

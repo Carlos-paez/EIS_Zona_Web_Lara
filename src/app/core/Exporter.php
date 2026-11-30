@@ -3,10 +3,11 @@
 namespace App\Core;
 
 /**
- * Exportador de datos en distintos formatos sin dependencias externas.
+ * Exportador de datos en distintos formatos.
  *
  * Convierte un arreglo [columnas => [...], filas => [...]] en contenido y
  * encabezados HTTP para descargar como CSV, Excel (HTML) o PDF.
+ * Todos los PDF se generan en PHP con FPDF a través de FpdfDocument.
  */
 class Exporter
 {
@@ -78,25 +79,28 @@ class Exporter
      */
     public static function pdf(string $titulo, array $columnas, array $filas, array $meta = []): void
     {
-        $pdf = new PdfBuilder();
-        $pdf->setTitulo($titulo);
-        $pdf->setSubtitulo('Reporte estratégico');
-        $pdf->setPeriodo((string)($meta['desde'] ?? ''), (string)($meta['hasta'] ?? ''));
+        $desde = (string)($meta['desde'] ?? '');
+        $hasta = (string)($meta['hasta'] ?? '');
+        $periodo = ($desde === '' && $hasta === '')
+            ? ''
+            : trim('Periodo: ' . $desde . ($hasta !== '' && $hasta !== $desde ? ' al ' . $hasta : ''));
 
-        if (!empty($meta['resumen']) && is_array($meta['resumen'])) {
-            $pdf->addResumen($meta['resumen']);
-        }
+        $documento = new ReportePdf($titulo, $periodo);
+        $documento->generar(
+            $columnas,
+            $filas,
+            !empty($meta['resumen']) && is_array($meta['resumen']) ? $meta['resumen'] : []
+        );
 
-        if ($filas === []) {
-            $pdf->addMensajeVacio();
-        } else {
-            $pdf->addTable($columnas, $filas);
-        }
+        self::descargarPdf(self::nombre($titulo, 'pdf', $meta), $documento);
+    }
 
-        $pdf->addNota('Documento generado automáticamente por EIS System · Zona Web Lara. '
-            . 'Los datos reflejan los filtros seleccionados al momento de la exportación.');
-
-        self::send("application/pdf", self::nombre($titulo, 'pdf', $meta), $pdf->output());
+    /**
+     * Envía cualquier documento construido con FpdfDocument como descarga.
+     */
+    public static function descargarPdf(string $nombre, FpdfDocument $documento): void
+    {
+        self::send('application/pdf', $nombre, $documento->contenidoPdf());
     }
 
     public static function filaPlana(array $fila): array
@@ -112,7 +116,7 @@ class Exporter
         return $plana;
     }
 
-    private static function nombre(string $titulo, string $ext, array $meta = []): string
+    public static function nombre(string $titulo, string $ext, array $meta = []): string
     {
         $base = trim((string)$titulo);
         $base = mb_convert_encoding($base, 'ASCII', 'UTF-8');

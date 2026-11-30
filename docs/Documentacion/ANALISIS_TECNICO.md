@@ -61,7 +61,10 @@ eis_zona_web_lara/
 │   │   │   ├── DataTable.php            # Server-side DataTables
 │   │   │   ├── Logger.php               # Registro de errores en src/logs/errores.md
 │   │   │   ├── Exporter.php             # Exportación CSV/Excel/PDF
-│   │   │   └── PdfBuilder.php           # Generador de PDF en PHP puro
+│   │   │   ├── FpdfDocument.php         # Base FPDF común (cabecera, pie, tablas, paginación)
+│   │   │   ├── ReportePdf.php           # PDF de reportes
+│   │   │   ├── FacturaPdf.php           # Factura del POS
+│   │   │   └── ManualPdf.php            # Manual de usuario
 │   │   ├── Controllers/                 # 14 controladores (Base + 13 módulos)
 │   │   │   ├── BaseController.php           # Base común
 │   │   │   ├── AuthController.php           # Login/logout
@@ -83,7 +86,7 @@ eis_zona_web_lara/
 │   │   └── Views/                       # 16 vistas (incluye acceso_denegado, manual_usuario)
 │   └── Public/
 │       ├── css/                        # styles, login, materialize, material-icons (locales)
-│       ├── js/                         # jquery + materialize + DataTables + jsPDF/html2canvas + 18 módulos app.*.js
+│       ├── js/                         # jquery + materialize + DataTables + 18 módulos app.*.js
 │       └── fonts/                      # MaterialIcons-Regular.ttf (local)
 ├── docs/                               # Documentación detallada
 └── vendor/                             # Composer dependencies
@@ -96,7 +99,7 @@ eis_zona_web_lara/
 | **Model** | `src/app/Models/*.php` | Lógica de negocio, acceso a datos con PDO prepared statements, validación con helpers reutilizables |
 | **View** | `src/app/Views/*.php` | Presentación HTML, datos del modelo |
 | **Controller** | `src/app/Controllers/*.php` (14, Base + 13 módulos) | Orquestación: recibe request AJAX, valida, llama a modelos, retorna JSON |
-| **Core** | `src/app/core/` (Database, Model, **Validator**, **Logger**, Router, Exporter, PdfBuilder) | Conexión Singleton, clase base + reglas de validación, registro de errores, enrutamiento con CSRF, exportación |
+| **Core** | `src/app/core/` (Database, Model, **Validator**, **Logger**, Router, Exporter, FpdfDocument, ReportePdf, FacturaPdf, ManualPdf) | Conexión Singleton, clase base + reglas de validación, registro de errores, enrutamiento con CSRF, exportación y PDF con FPDF |
 | **Config** | `src/Config/database.php` | Conexión PDO legacy |
 
 ### 1.3 Principios PDO Estricto
@@ -215,7 +218,7 @@ php src/cli/create_user.php --username=admin --password=1234 --nombre="Administr
   - `orden_de_venta` + `lineas_venta` (precio tomado de BD)
   - descuento de stock
 - CSRF obligatorio en `registrar`
-- Tras venta exitosa: `obtenerFactura()` genera datos de factura y el frontend muestra modal con **Descargar PDF** (jsPDF) e **Imprimir**
+- Tras venta exitosa: `obtenerFactura()` genera datos de factura y el frontend ofrece **Descargar PDF** desde el servidor (FPDF) e **Imprimir**
 
 ---
 
@@ -254,12 +257,12 @@ php src/cli/create_user.php --username=admin --password=1234 --nombre="Administr
 - `reportes.php` — vista
 - `ReporteController` — `kpis`, `consultar`, `exportar`
 - `Reporte` model — consultas por tipo y rango de fechas
-- `Exporter` + `PdfBuilder` (core)
+- `Exporter` + `ReportePdf` / `FpdfDocument` (core, FPDF)
 
 ### 8.2 Funcionalidad
 - KPIs (ventas del período, productos, horas cyber, solicitudes)
 - Consulta por tipo de reporte + rango de fechas `YYYY-MM-DD`
-- **Exportación** en **CSV / Excel (HTML) / PDF** (sin librerías externas)
+- **Exportación** en **CSV / Excel (HTML) / PDF** (PDF generado en PHP con FPDF)
 - `exportar` valida CSRF, formato permitido y rango
 
 ---
@@ -349,7 +352,7 @@ Persistencia vía `localStorage`; toggle en la sidebar; CSS variables con `[data
 ## Apéndice B: Exportación de Reportes
 
 `Exporter::csv()/excel()/pdf($titulo, $columnas, $filas)` construye el contenido y encabezados HTTP
-de descarga. `PdfBuilder` genera un PDF mínimo y válido (texto + tabla).
+de descarga. `ReportePdf` genera el PDF con FPDF (texto, resumen y tabla con paginación).
 
 ## Apéndice C: Corrección v4.3 (barra de búsqueda en selects y cache del SW)
 

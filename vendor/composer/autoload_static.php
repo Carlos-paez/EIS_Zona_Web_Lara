@@ -7,6 +7,10 @@ namespace Composer\Autoload;
 class ComposerStaticInit406d339688c4cad09ed2e84625cd73d3
 {
     public static $prefixLengthsPsr4 = array (
+        'F' =>
+        array (
+            'Fpdf\\' => 5,
+        ),
         'A' =>
         array (
             'App\\' => 4,
@@ -14,6 +18,10 @@ class ComposerStaticInit406d339688c4cad09ed2e84625cd73d3
     );
 
     public static $prefixDirsPsr4 = array (
+        'Fpdf\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/fpdf/fpdf/src/Fpdf',
+        ),
         'App\\' =>
         array (
             0 => __DIR__ . '/../..' . '/src/app',

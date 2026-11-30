@@ -88,7 +88,7 @@ El proyecto administra un negocio que incluye: cybercafe, ventas POS, inventario
 | src/app/core/Database.php | 81 | Conexion PDO Singleton (moderna) |
 | src/app/core/Validator.php | �– | Clase final con reglas de validacion estaticas por campo (cedula, RIF, username, precios, etc.) |
 | src/app/core/Exporter.php | �– | Exportacion de reportes a CSV, Excel (XLS) y PDF |
-| src/app/core/PdfBuilder.php | �– | Generador de PDF A4 sin librerias externas |
+| src/app/core/FpdfDocument.php | �– | Base FPDF comun de todos los PDF (reportes, factura y manual) |
 | src/app/core/Model.php | 200+ | Clase base abstracta con helpers de validacion |
 | src/app/core/router.php | — | Enrutador OOP (clase Router, CSRF tokens, mapa CONTROLLERS, dispatchAction, auth, vistas) |
 | src/app/template/layout.php | 301 | Layout maestro con CSRF token + JS condicional (11 modulos JS) |
@@ -554,7 +554,7 @@ Gestion de proveedores y ordenes de compra conectada a BD via `Proveedor.php` + 
 #### 8.6 `reportes.php` (139 lineas) - REPORTES (FUNCIONAL CON BD)
 Formulario de generacion con selectores (tipo, fechas, formato), 4 metricas mensuales, listado de reportes recientes. Conectado a BD via `ReporteController.php` + `Reporte.php`.
 - Genera reportes reales desde la base de datos
-- Exportacion a CSV/PDF via `Exporter.php` y `PdfBuilder.php`
+- Exportacion a CSV/PDF via `Exporter.php` y `ReportePdf` (FPDF)
 
 #### 8.7 `activos.php` (207 lineas) - ACTIVOS (FUNCIONAL CON BD)
 Activos agrupados por categoria (Equipos, Licencias, Herramientas) con resumen de totales. Conectado a BD via `ActivoController.php` + `Activo.php` + `app.activos.js`.

@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Core\Exporter;
+use App\Core\FacturaPdf;
 use App\Core\Reglas;
 use App\Core\Logger;
 use App\Core\ValidationException;
@@ -101,16 +103,32 @@ class VentaController extends BaseController
 
     private function setFactura(): void
     {
-        $id = $this->getInt('id', 0);
-        if ($id <= 0) {
-            $this->jsonError('La venta solicitada no es válida.', null, 400);
-            return;
-        }
+        $id = $this->idCampo('id', 'ID de la venta');
         $factura = $this->getModel()->obtenerFactura($id);
         if (!$factura) {
             $this->jsonError('No se encontró la factura solicitada.', null, 404);
             return;
         }
+
+        // Descarga de la factura: PDF generado en el servidor con FPDF.
+        if ($this->get('pdf', '') === '1') {
+            if (!$this->csrfValido()) {
+                $this->jsonError('La sesión o el formulario expiró. Recarga la página e intenta de nuevo.', null, 400);
+                return;
+            }
+
+            try {
+                $documento = new FacturaPdf($factura);
+                $documento->generar();
+                $nombre = Exporter::nombre('factura ' . (string)($factura['numero'] ?? $id), 'pdf');
+                Exporter::descargarPdf($nombre, $documento);
+            } catch (\Throwable $e) {
+                Logger::error($e, 'Ventas - PDF de factura');
+                $this->jsonError('No se pudo generar la factura en PDF. Intenta de nuevo.', null, 500);
+            }
+            return;
+        }
+
         $this->jsonSuccess($factura);
     }
 

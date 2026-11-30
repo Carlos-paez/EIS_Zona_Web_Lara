@@ -445,7 +445,7 @@ $(function () {
 
     // ================================================================
     // ================================================================
-    // FACTURA: renderizado, impresión y descarga PDF
+    // FACTURA: renderizado, impresión y descarga PDF (generado con FPDF en PHP)
     // ================================================================
     function formatoMoneda(n) {
         return '$' + Number(n || 0).toFixed(2);
@@ -521,63 +521,18 @@ $(function () {
     }
 
     function descargarFacturaPDF(factura) {
-        if (!factura) return;
-        var jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : null;
-        if (!jsPDFCtor) { EIS.toast('No se pudo cargar el generador de PDF.', 'red', 'error'); return; }
-        var doc = new jsPDFCtor({ unit: 'mm', format: 'a4' });
-        var y = 15;
-        var margen = 14;
-        var ancho = 182;
-
-        doc.setFontSize(18); doc.setTextColor(40, 53, 147);
-        doc.text('EIS System', margen, y);
-        doc.setFontSize(10); doc.setTextColor(100);
-        doc.text('Factura / Recibo de Venta', margen, y + 6);
-        doc.setTextColor(40);
-        doc.text('N°: ' + (factura.numero || ''), 196, y, { align: 'right' });
-        doc.text('Fecha: ' + (factura.fecha || ''), 196, y + 5, { align: 'right' });
-        doc.text('Cajero: ' + (factura.cajero || '-'), 196, y + 10, { align: 'right' });
-
-        y += 18;
-        doc.setDrawColor(229); doc.roundedRect(margen, y, ancho, 24, 2, 2);
-        doc.setFontSize(10); doc.setTextColor(30);
-        var c = factura.cliente || {};
-        doc.text('Cliente: ' + (c.nombre || '-'), margen + 3, y + 6);
-        doc.text('Cédula: ' + (c.cedula || '-'), margen + 3, y + 11);
-        doc.text('Teléfono: ' + (c.telefono || '-'), margen + 95, y + 11);
-        doc.text('Dirección: ' + (c.direccion || '-'), margen + 3, y + 16, { maxWidth: ancho - 6 });
-
-        y += 32;
-        doc.setFillColor(232, 234, 246); doc.rect(margen, y, ancho, 8, 'F');
-        doc.setTextColor(40, 53, 147); doc.setFontSize(9);
-        doc.text('#', margen + 2, y + 5.5);
-        doc.text('Producto', margen + 10, y + 5.5);
-        doc.text('Cant.', margen + 115, y + 5.5);
-        doc.text('Precio', margen + 140, y + 5.5);
-        doc.text('Subtotal', margen + 180, y + 5.5, { align: 'right' });
-        y += 10;
-        doc.setTextColor(40);
-
-        (factura.items || []).forEach(function (it, idx) {
-            if (y > 270) { doc.addPage(); y = 20; }
-            doc.text(String(idx + 1), margen + 2, y);
-            doc.text(String(it.producto || '').substring(0, 45), margen + 10, y);
-            doc.text(String(it.cantidad || 0), margen + 118, y);
-            doc.text(formatoMoneda(it.precio), margen + 150, y, { align: 'right' });
-            doc.text(formatoMoneda(it.subtotal), margen + 180, y, { align: 'right' });
-            y += 6;
-        });
-
-        y += 4;
-        doc.setDrawColor(40, 53, 147); doc.line(margen + 120, y, margen + 180, y);
-        y += 7;
-        doc.setFontSize(12); doc.setTextColor(30);
-        doc.text('Total:', margen + 140, y, { align: 'right' });
-        doc.text(formatoMoneda(factura.total), margen + 180, y, { align: 'right' });
-        doc.setFontSize(9); doc.setTextColor(120);
-        doc.text('Gracias por su compra.', 105, 285, { align: 'center' });
-
-        doc.save('factura-' + (factura.numero || factura.id || 'venta') + '.pdf');
+        if (!factura || !factura.id) {
+            EIS.toast('No hay una factura disponible para descargar.', 'orange', 'warning');
+            return;
+        }
+        /* El PDF se genera en el servidor con FPDF; el navegador solo descarga el archivo. */
+        var token = (window.EIS && window.EIS.csrfToken) ? window.EIS.csrfToken : '';
+        var url = '?pagina=ventas&action=factura&id=' + encodeURIComponent(factura.id)
+            + '&pdf=1&csrf_token=' + encodeURIComponent(token);
+        var win = window.open(url, '_blank');
+        if (!win) {
+            EIS.toast('Permite ventanas emergentes para descargar la factura.', 'orange', 'warning');
+        }
     }
 
     // EVENTO: Click en botón "Procesar Venta" (#procesarVenta)
